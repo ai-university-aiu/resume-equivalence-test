@@ -1,0 +1,117 @@
+Repository: resume-equivalence-test - Version 1 - 2026-12-24
+
+DEFINITION
+
+This document is the Vision Document of resume_equivalence_test, written in the Definition phase of the Definition, Specification, Pseudocode, Architecture, Refinement, Completion, and Demonstration (DSPARCD) method.
+
+THE ESSENCE IN ONE SENTENCE
+
+resume_equivalence_test checks that a stopped and restarted training job continues the same way as one that was never stopped, first by looking for the parts a checkpoint must hold and then by really killing the training command, resuming it, and comparing the printed loss values.
+
+A checkpoint is a saved snapshot of a training job, so that work can continue after a stop.
+
+Training is the process of adjusting the numbers inside a machine learning model so that its answers improve.
+
+The loss is a number that says how wrong the model is, and it is usually printed once per training step.
+
+A Spot virtual machine is a cheap rented computer that the cloud provider may take back at short notice.
+
+THE PROBLEM
+
+A job that saves only the model weights, and not the optimizer state (its memory of recent steps), the learning rate schedule position, the random number generator state (the saved position in the stream of random choices), the step counter, or the data position, restarts differently and raises no error.
+
+The people who feel this are machine learning engineers and the finance owners who chose cheap machines.
+
+WHAT IT IS
+
+• A command-line program and library written once in Rust.
+
+• A static check that reads a checkpoint folder and compares what is there with a configurable rule set.
+
+• A harness, meaning a program that drives another program, that runs any shell command, kills it at a chosen step, resumes it, and compares each step with an uninterrupted run.
+
+• A producer of JavaScript Object Notation (JSON) reports.
+
+WHAT IT IS NOT
+
+• It does not make a job resumable, store checkpoints, or choose how often to save.
+
+• It is not a training framework plug-in and needs no code added to the training program.
+
+• It never loads a pickle, which is a Python file format that can run code when loaded.
+
+• It is not a sandbox, because the command you give it runs with your own permissions.
+
+• It does no statistics and contains no machine learning model.
+
+GUIDING PRINCIPLES
+
+• principle_no_code_from_checkpoints - reading a checkpoint never executes anything stored in it.
+
+• principle_stated_tolerance - no comparison happens without a tolerance that the report prints.
+
+• principle_nothing_compared_is_not_success - a run that compared nothing, or restarted from the beginning, is a finding.
+
+• principle_no_vendor - the whole tool works on one ordinary computer with no account.
+
+SUCCESS IN ONE SCENE
+
+An engineer points the tool at a training script, the tool kills it at step five hundred, and the report names the first step where the resumed loss leaves the uninterrupted loss.
+
+PRIOR-ART RECORD
+
+The No-Reinvention Commandment requires a search before building, and this recheck was made on 2026-12-24.
+
+The proposal had recorded six searches and five pages with no reusable tool found.
+
+THE SEARCHES
+
+• tool to verify resuming training from checkpoint matches uninterrupted run, kill and resume test harness
+
+• check checkpoint contains optimizer state scheduler RNG state before spot instance preemption CLI validator
+
+• github resume determinism training checkpoint bitwise equivalence checker open source
+
+• pytest plugin assert training resumption consistency loss curve diverges after preemption
+
+• resumecheck PyPI checkpoint resume parity verification package
+
+• static checkpoint resumability lint safetensors optimizer.pt missing scheduler.pt rng_state tool
+
+• traincheck resume determinism check SIGKILL training command compare loss log CLI github
+
+THE PAGES OPENED AND WHAT THEY SHOWED
+
+• zq9hlt0/resumecheck (github.com/zq9hlt0/resumecheck, also reached as anishpentyala/resumecheck): MIT licence, zero stars, last push 2026-12-08, self-described early prototype. It compares recorded trajectories of an interrupted and an uninterrupted run through Python adapters, the interruption is a cooperative early stop and not a killed process, and it does not inspect checkpoint files.
+
+• intelland/TrainParity (github.com/intelland/TrainParity, with its README, its comparison page, and two source files): MIT licence, zero stars, last push 2026-11-01, version 0.1.0, alpha. It runs a command in fresh processes and compares state, but the user must write a Python case class built on PyTorch types, the split is a planned exit and not a kill, and its validated scope is single-process PyTorch.
+
+• padmaraodinesh/checkpoint-surgeon (github.com/padmaraodinesh/checkpoint-surgeon): MIT licence, zero stars, last push 2026-12-16. Its resume-check command flags missing optimizer, scheduler, and random number state in one PyTorch file, loaded with the restricted PyTorch loader. It does not handle safetensors or folder layouts and has no kill and resume harness.
+
+• OrderLab TrainCheck was seen only through the TrainParity comparison page and search results, and it is UNVERIFIED beyond that: it checks training invariants rather than resume equality.
+
+VERDICT
+
+PARTIAL.
+
+This differs from the proposal, which recorded that nothing was found, so the Owner is asked to confirm that the narrowed tool should stay in the family.
+
+All three tools are very young and have a single visible line of development, and they still count as prior art.
+
+None of them alone does substantially the same job, and two of them cover parts of it for PyTorch users.
+
+THE GAP IN ONE SENTENCE
+
+No tool found checks a whole checkpoint folder, including safetensors layouts, for the parts needed to resume without loading anything, or kills and resumes an unmodified training command in any language at a chosen step and compares the loss lines it prints, with no adapter code.
+
+The tool is limited to that gap.
+
+A user who already writes Python adapters for PyTorch should look at TrainParity or resumecheck first, and the README says so.
+
+OPEN QUESTIONS
+
+• Should the narrowed tool remain, given the three young projects above? The default taken is yes, because the Owner approved the build and the gap holds.
+
+• Is reading the pickle instruction stream as inert text, to learn key names, acceptable under the promise never to unpickle? The default taken is yes, because nothing is constructed, imported, or called.
+
+• Should a restart from the first step count as a finding? The default taken is yes.

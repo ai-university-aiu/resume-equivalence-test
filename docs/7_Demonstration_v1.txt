@@ -1,0 +1,21 @@
+Repository: resume-equivalence-test - Version 1 - 2026-12-24
+
+DEMONSTRATION
+
+This is the plan for showing the tool, and nothing in it has been run yet.
+
+THE MISSING PART
+
+Inspect a checkpoint folder that has weights but no optimizer file, and read the missing_part finding.
+
+THE GOOD RESUME
+
+Run the toy training script that saves everything, kill it at a chosen step, and read the equivalent verdict.
+
+THE SILENT MISTAKE
+
+Run the same script with its optimizer memory not saved, and read the first step where the loss differs.
+
+THE HOSTILE FILE
+
+Inspect a checkpoint whose pickle would run a command if loaded, and show that nothing ran.

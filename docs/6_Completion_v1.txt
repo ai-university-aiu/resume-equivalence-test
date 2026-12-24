@@ -1,0 +1,17 @@
+Repository: resume-equivalence-test - Version 1 - 2026-12-24
+
+COMPLETION
+
+Nothing is built yet.
+
+No code exists, no test has been run, and no platform has been tested.
+
+DEFINITION OF DONE FOR VERSION 0.1.0
+
+• The four commands work and the acceptance criteria of the Specification pass as tests.
+
+• Default and all-feature test runs pass and the Rust lint tool clippy reports no warning.
+
+• Every line of Rust carries its English Readable Code comment.
+
+• The README, the schemas, the conformance cases, and the paper describe what was built and measured.
