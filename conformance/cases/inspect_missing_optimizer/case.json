@@ -1,0 +1,28 @@
+{
+  "arguments": [
+    "inspect",
+    "--listing",
+    "listing.json",
+    "--rules",
+    "rules.json"
+  ],
+  "exit_code": 1,
+  "report": {
+    "schema_version": 1,
+    "tool": "resume_equivalence_test",
+    "command": "inspect",
+    "verdict": "incomplete",
+    "findings": [
+      {
+        "kind": "missing_part",
+        "detail": "no file or key satisfies the required part optimizer_state",
+        "part": "optimizer_state"
+      }
+    ],
+    "details": {
+      "file_count": 1,
+      "files_without_read_keys": [],
+      "rule_set": "small"
+    }
+  }
+}

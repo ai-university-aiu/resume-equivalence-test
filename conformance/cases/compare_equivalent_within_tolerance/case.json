@@ -1,0 +1,26 @@
+{
+  "arguments": [
+    "compare",
+    "--reference_log",
+    "reference.log",
+    "--resumed_log",
+    "resumed.log",
+    "--tolerance",
+    "0.001"
+  ],
+  "exit_code": 0,
+  "report": {
+    "schema_version": 1,
+    "tool": "resume_equivalence_test",
+    "command": "compare",
+    "verdict": "equivalent",
+    "findings": [],
+    "details": {
+      "compared_steps": 2,
+      "difference_count": 0,
+      "first_differing_step": null,
+      "relative_tolerance": 0.0,
+      "tolerance": 0.001
+    }
+  }
+}

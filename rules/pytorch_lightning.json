@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "name": "pytorch_lightning",
+  "required_parts": [
+    {"part": "model_weights", "any_of": [{"file": "*.ckpt", "key": "state_dict"}]},
+    {"part": "optimizer_state", "any_of": [{"file": "*.ckpt", "key": "optimizer_states"}]},
+    {"part": "learning_rate_schedule", "any_of": [{"file": "*.ckpt", "key": "lr_schedulers"}]},
+    {"part": "step_counter", "any_of": [{"file": "*.ckpt", "key": "global_step"}]},
+    {"part": "data_position", "any_of": [{"file": "*.ckpt", "key": "loops"}, {"file": "*.ckpt", "key": "epoch"}]}
+  ]
+}

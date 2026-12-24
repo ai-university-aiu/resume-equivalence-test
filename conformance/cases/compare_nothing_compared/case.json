@@ -1,0 +1,31 @@
+{
+  "arguments": [
+    "compare",
+    "--reference_log",
+    "reference.log",
+    "--resumed_log",
+    "resumed.log",
+    "--tolerance",
+    "0.001"
+  ],
+  "exit_code": 1,
+  "report": {
+    "schema_version": 1,
+    "tool": "resume_equivalence_test",
+    "command": "compare",
+    "verdict": "different",
+    "findings": [
+      {
+        "kind": "nothing_compared",
+        "detail": "no step is present in both runs"
+      }
+    ],
+    "details": {
+      "compared_steps": 0,
+      "difference_count": 1,
+      "first_differing_step": null,
+      "relative_tolerance": 0.0,
+      "tolerance": 0.001
+    }
+  }
+}

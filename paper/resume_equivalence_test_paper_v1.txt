@@ -1,0 +1,103 @@
+Resume Equivalence Test: Checking That A Stopped And Resumed Training Job Matches An Uninterrupted One, Version 0.1.0
+
+Author: D. R. Dison, Founder of AIU (Artificial Intelligence University). Creator and Owner of PrologAI and Mentova. Open Researcher and Contributor ID (ORCID): 0009-0001-9246-5758. (https://www.linkedin.com/in/d-r-dison)
+
+Founder: D. R. Dison (https://www.linkedin.com/in/d-r-dison)
+
+ABSTRACT
+
+A machine learning training job that is stopped and started again can silently train differently from a job that was never stopped, because part of its state was not saved.
+
+This paper announces resume_equivalence_test version 0.1.0, a small command-line program and Rust library with two checks.
+
+The first reads a checkpoint, meaning a saved snapshot of a training job, and reports which required parts are missing, without executing anything stored in it.
+
+The second runs any shell command, kills it at a chosen step, resumes it, and compares the printed loss values, meaning the numbers that say how wrong the model is, with an uninterrupted run.
+
+On a small shell script written for testing, the tool reported 30 equal steps when the script saved all its state, and a first difference at step 9 when the script did not save its optimizer memory.
+
+It has not been run on a real machine learning framework.
+
+THE PROBLEM
+
+Cheap cloud machines can be taken back by the provider at short notice, so jobs save checkpoints and resume.
+
+Resuming needs more than the model weights: the optimizer state (its memory of recent steps), the learning rate schedule position, the random number generator state, the step counter, and the position in the data.
+
+When one of these is missing, the job runs without error and produces different results.
+
+RELATED WORK
+
+A search on 2026-12-24 found three young open source projects that cover parts of this work.
+
+TrainParity and resumecheck test resume parity for PyTorch, a widely used training library, through adapters written in Python.
+
+checkpoint-surgeon includes a command that flags missing resume state in a single PyTorch file.
+
+None of the pages read showed a tool that kills an unmodified command in any language and resumes it, or that checks a whole checkpoint folder without loading it, but a search cannot prove that none exists.
+
+HOW IT WORKS
+
+INSPECTING WITHOUT LOADING
+
+A rule set, written in JavaScript Object Notation (JSON), names each required part and the file names and key names that show it is present.
+
+PyTorch saves many files as a zip archive holding a pickle, which is a Python format whose loading can run code.
+
+The tool does not load it: it follows the pickle instructions on inert placeholders, records key names and tensor shapes, and never imports or calls anything.
+
+For safetensors files, a model file format, it reads only the header and checks that the data the header promises is present, which catches a file cut short.
+
+A part that is present but empty counts as missing.
+
+KILLING AND RESUMING
+
+The tool runs the command once from start to finish as the reference.
+
+It runs it again in a fresh folder and sends the whole process group the signal SIGKILL, which cannot be caught, as soon as a printed step reaches the chosen step.
+
+It runs the command a third time in that same folder, and compares every step within a stated tolerance.
+
+Equal numbers are not enough: a job that starts again from the first step is reported, as is a kill that landed after the work was done, and a comparison in which nothing was compared.
+
+The tool can also compare the file names, key names and tensor shapes of the two final checkpoints.
+
+WHAT WAS BUILT AND MEASURED
+
+The tool is written in Rust with four commands: inspect, compare, run, and default_rules.
+
+The test suite holds 26 tests in the default build and 27 with the cloud storage feature, and all passed on one Linux computer.
+
+They follow both the London School of test-driven development, which replaces collaborators with stand-ins, and the Chicago School, which uses the real ones, and include property tests on generated inputs and 9 fixed conformance cases.
+
+A test builds a hostile pickle that would create a file if loaded, and shows that inspecting it creates nothing.
+
+The key reader was checked on streams written by the Python pickle module for two protocol versions.
+
+In the toy demonstration the script trained for 30 steps, saved every fourth step, and was killed at step 10.
+
+With all state saved, all 30 steps matched exactly.
+
+With the optimizer memory left out, the first difference was at step 9, the first step after the last save.
+
+Reading from cloud storage passed against three local stand-ins for Amazon, Azure and Google storage, and writing passed against the Amazon and Azure stand-ins.
+
+No real cloud was contacted, and writing to Google storage was not tested.
+
+WHAT IT DOES NOT DO
+
+It does not make jobs resumable, store checkpoints, or compare the numbers inside tensors.
+
+It does not repeat the reference run, so arithmetic that differs from run to run can look like a broken resume.
+
+The command it runs has the user's own permissions and is not sandboxed.
+
+The default rule sets have not been verified against real framework output, and no file written by PyTorch was tested.
+
+Distributed jobs were not tested.
+
+CONCLUSION
+
+A resume can be tested instead of assumed, by looking at what was saved and then by really killing the job.
+
+Copyright (C) 2026 by D. R. Dison (LinkedIn) All rights reserved. No part of this work may be reproduced, stored in a retrieval system, or transmitted in any form or by any means, electronic, mechanical, photocopying, recording, or otherwise, without the prior written permission of the publisher, D. R. Dison, except as provided by U.S. Copyright Law or for the use of brief quotations in a review. Acknowledgment: This work was produced with the aid of various technological tools, including Work Processing Tools (WPT), Desktop Publishing Tools (DPT), Image Processing Tools (IPT), and Artificial Intelligence Tools (AIT).

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "name": "small",
+  "required_parts": [
+    {
+      "part": "model_weights",
+      "any_of": [
+        {
+          "file": "*.ckpt",
+          "key": "state_dict"
+        }
+      ]
+    },
+    {
+      "part": "optimizer_state",
+      "any_of": [
+        {
+          "file": "*.ckpt",
+          "key": "optimizer_states"
+        }
+      ]
+    }
+  ]
+}

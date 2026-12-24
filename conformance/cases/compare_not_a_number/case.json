@@ -1,0 +1,32 @@
+{
+  "arguments": [
+    "compare",
+    "--reference_log",
+    "reference.log",
+    "--resumed_log",
+    "resumed.log",
+    "--tolerance",
+    "0.001"
+  ],
+  "exit_code": 1,
+  "report": {
+    "schema_version": 1,
+    "tool": "resume_equivalence_test",
+    "command": "compare",
+    "verdict": "different",
+    "findings": [
+      {
+        "kind": "non_finite_loss",
+        "detail": "step 3: reference 2, resumed NaN",
+        "step": 3
+      }
+    ],
+    "details": {
+      "compared_steps": 1,
+      "difference_count": 1,
+      "first_differing_step": 3,
+      "relative_tolerance": 0.0,
+      "tolerance": 0.001
+    }
+  }
+}
