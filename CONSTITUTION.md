@@ -62,6 +62,8 @@ The roster is the list of tools that belong to the family. A tool is on the rost
 
 ◦ reference_coverage_probe, repository reference-coverage-probe, admitted 2026-12-24.
 
+• Also admitted on 2026-12-24, as the third wave:
+
 • Tools that have only been proposed, such as those in the proposals document AIE_tools_proposals.txt, are not part of the family and are not governed as built tools until the Owner admits them.
 
 • When the Owner admits a tool, the change log records its whole-word name, its repository name, and the date, and the roster above is updated in the same change.
@@ -533,5 +535,7 @@ CHANGE LOG
 • 2026-12-24. The Owner, D. R. Dison, asked for the next wave, and eight more tools were admitted to the family: effective_config_auditor (repository effective-config-auditor), resume_equivalence_test (repository resume-equivalence-test), retrain_obligation_attestor (repository retrain-obligation-attestor), update_payload_inspector (repository update-payload-inspector), rollback_readiness_checker (repository rollback-readiness-checker), model_import_bom_reconciler (repository model-import-bom-reconciler), serving_config_portability_report (repository serving-config-portability-report), reference_coverage_probe (repository reference-coverage-probe).
 
 • 2026-12-24: The Auto-Push-All Commandment and The Auto-Squash-Merge-All Commandment, added at the Owner's instruction, D. R. Dison.
+
+• 2026-12-24. The Owner, D. R. Dison, asked for the next wave, and eight more tools were admitted to the family: .
 
 END OF CONSTITUTION OF THE PRIMITIVES
