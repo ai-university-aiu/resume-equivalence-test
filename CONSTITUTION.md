@@ -462,6 +462,32 @@ This constitution may be changed only by a dated entry in the change log below, 
 
 Approval requires the Owner.
 
+THE AUTO-PUSH-ALL COMMANDMENT
+
+Every piece of finished work on any tool in the family is pushed to its repository without waiting for a separate request.
+
+Work that sits only on one computer can be lost, and it cannot be seen by anyone who visits the tool.
+
+What this means, in plain terms:
+
+• Finished work is committed and pushed on its own feature branch, and a pull request is opened for it.
+
+• This applies to every tool in the family, to code, tests, documents, papers, and repository files.
+
+• The existing rules on branches, commit authorship, and keeping private details out of public files still apply.
+
+THE AUTO-SQUASH-MERGE-ALL COMMANDMENT
+
+Every pull request opened for the family's own work is squash-merged, and its branch is deleted, without waiting for a separate request.
+
+A squash merge combines the changes of one pull request into a single commit, so that the history of each tool stays short and readable.
+
+What this means, in plain terms:
+
+• Once the work is finished and its checks pass, the pull request is merged in the same stretch of work.
+
+• Pull requests opened by other contributors or by outside bots are not covered, under the organization rule that they are never merged automatically.
+
 CHANGE LOG
 
 • 2026-12-23: The Roster and The No-Reinvention Commandment added at the Owner's instruction, D. R. Dison, who said that the lack of an existing tool for a problem is central to the process and that AIU does not re-invent the wheel. The wording of the other commandments was generalised from the six founding tools to the family of tools, so that further tools can be admitted. No admitted tools yet.
@@ -505,5 +531,7 @@ CHANGE LOG
 • 2026-12-24. The Owner, D. R. Dison, admitted seven first-wave tools to the family: threshold_justification_register (repository threshold-justification-register), cache_key_auditor (repository cache-key-auditor), drift_metric_conformance_suite (repository drift-metric-conformance-suite), portability_lockin_scanner (repository portability-lockin-scanner), degradation_triage_tree (repository degradation-triage-tree), search_run_receipt (repository search-run-receipt), test_set_access_ledger (repository test-set-access-ledger).
 
 • 2026-12-24. The Owner, D. R. Dison, asked for the next wave, and eight more tools were admitted to the family: effective_config_auditor (repository effective-config-auditor), resume_equivalence_test (repository resume-equivalence-test), retrain_obligation_attestor (repository retrain-obligation-attestor), update_payload_inspector (repository update-payload-inspector), rollback_readiness_checker (repository rollback-readiness-checker), model_import_bom_reconciler (repository model-import-bom-reconciler), serving_config_portability_report (repository serving-config-portability-report), reference_coverage_probe (repository reference-coverage-probe).
+
+• 2026-12-24: The Auto-Push-All Commandment and The Auto-Squash-Merge-All Commandment, added at the Owner's instruction, D. R. Dison.
 
 END OF CONSTITUTION OF THE PRIMITIVES
