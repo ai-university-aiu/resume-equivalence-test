@@ -64,6 +64,22 @@ The roster is the list of tools that belong to the family. A tool is on the rost
 
 • Also admitted on 2026-12-24, as the third wave:
 
+◦ accelerator_cost_planner, repository accelerator-cost-planner, admitted 2026-12-24.
+
+◦ conversion_equivalence_gate, repository conversion-equivalence-gate, admitted 2026-12-24.
+
+◦ metric_recompute_verifier, repository metric-recompute-verifier, admitted 2026-12-24.
+
+◦ distributed_training_config_checker, repository distributed-training-config-checker, admitted 2026-12-24.
+
+◦ emissions_report_verifier, repository emissions-report-verifier, admitted 2026-12-24.
+
+◦ fairness_lens_gate, repository fairness-lens-gate, admitted 2026-12-24.
+
+◦ sensitive_column_coverage_gate, repository sensitive-column-coverage-gate, admitted 2026-12-24.
+
+◦ deidentification_utility_diff, repository deidentification-utility-diff, admitted 2026-12-24.
+
 • Tools that have only been proposed, such as those in the proposals document AIE_tools_proposals.txt, are not part of the family and are not governed as built tools until the Owner admits them.
 
 • When the Owner admits a tool, the change log records its whole-word name, its repository name, and the date, and the roster above is updated in the same change.
@@ -536,6 +552,6 @@ CHANGE LOG
 
 • 2026-12-24: The Auto-Push-All Commandment and The Auto-Squash-Merge-All Commandment, added at the Owner's instruction, D. R. Dison.
 
-• 2026-12-24. The Owner, D. R. Dison, asked for the next wave, and eight more tools were admitted to the family: .
+• 2026-12-24. The Owner, D. R. Dison, asked for the next wave, and eight more tools were admitted to the family: accelerator_cost_planner (repository accelerator-cost-planner), conversion_equivalence_gate (repository conversion-equivalence-gate), metric_recompute_verifier (repository metric-recompute-verifier), distributed_training_config_checker (repository distributed-training-config-checker), emissions_report_verifier (repository emissions-report-verifier), fairness_lens_gate (repository fairness-lens-gate), sensitive_column_coverage_gate (repository sensitive-column-coverage-gate), deidentification_utility_diff (repository deidentification-utility-diff).
 
 END OF CONSTITUTION OF THE PRIMITIVES
