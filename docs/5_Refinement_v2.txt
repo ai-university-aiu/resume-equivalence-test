@@ -1,0 +1,41 @@
+Repository: resume-equivalence-test - Version 2 - 2026-12-24
+
+REFINEMENT
+
+This document plans how the design is improved through testing.
+
+TEST PLAN
+
+Both schools of test-driven development are used, which means a test is written and seen to fail before the code that satisfies it.
+
+• London School tests drive run_harness with a scripted stand-in for process_running and check what it was asked to do.
+
+• Chicago School tests use real files, real archives, and a real toy training script that is really killed.
+
+• Property tests, which try many generated inputs, check that equal logs are always equivalent, that a change beyond tolerance is always found, and that random bytes never crash the pickle reader.
+
+• Conformance cases are fixed inputs with expected exit codes and reports.
+
+• Emulator tests check the three cloud address forms against free local stand-ins.
+
+DECISIONS TO REVIEW
+
+• The default rule sets are a starting point and need checking against each framework version.
+
+• The data position is judged from the step and epoch counters in the default rule sets, because these frameworks derive the position from them.
+
+REFINEMENT STATUS
+
+Version 0.1.0 is built and tested.
+
+WHAT THE TESTS FOUND
+
+• The first run of the tests against empty stand-ins failed all 19 tests then written, as intended.
+
+• The conformance, schema, limit, emulator, and Python stream tests were added after the code they check, so they were not seen to fail first, except the conformance and schema tests, which failed until their files existed.
+
+• An upload step in the emulator test hung against moto and was replaced by a different upload request with a time limit.
+
+• The Google storage testbench could not serve the listing request or the single object lookup, so it was removed from the tests.
+
+• The lint tool asked for one named type in a test, which was added.

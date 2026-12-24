@@ -1,0 +1,138 @@
+// Load the shared helpers - Purpose: Build checkpoint files
+mod common;
+// Import the helpers - Purpose: Use them by name
+use common::*;
+// Import the key reader - Purpose: Test it on its own
+use resume_equivalence_test::pickle_listing::pickle_listing_read_stream;
+
+// Define a test - Purpose: A complete checkpoint passes
+#[test]
+fn chicago_inspect_complete_checkpoint_passes() {
+    // Make the folder - Purpose: Hold the checkpoint
+    let folder = scratch_folder("complete");
+    // Create the checkpoint folder - Purpose: Keep rules outside it
+    std::fs::create_dir(folder.join("checkpoint")).unwrap();
+    // Fill it completely - Purpose: Nothing is left out
+    trainer_checkpoint(&folder.join("checkpoint"), "");
+    // Print the default rules to a file - Purpose: Use the shipped rule set
+    run_program(&folder, &["default_rules", "--framework", "hugging_face_trainer", "--output", "rules.json"]);
+    // Inspect the checkpoint - Purpose: Run the real command
+    let (code, report, _) = run_program(&folder, &["inspect", "--checkpoint", "checkpoint", "--rules", "rules.json"]);
+    // Check the outcome - Purpose: Success and the complete verdict
+    assert_eq!((code, report["verdict"].as_str()), (0, Some("complete")), "{report}");
+}
+
+// Define a test - Purpose: A missing optimizer file is named
+#[test]
+fn chicago_inspect_missing_optimizer_is_named() {
+    // Make the folder - Purpose: Hold the checkpoint
+    let folder = scratch_folder("missing");
+    // Fill the folder without the optimizer - Purpose: The classic mistake
+    trainer_checkpoint(&folder, "optimizer.pt");
+    // Print the default rules elsewhere - Purpose: Use the shipped rule set
+    let rules = scratch_folder("missing_rules").join("rules.json");
+    // Write the rules - Purpose: The inspect command reads a file
+    run_program(&folder, &["default_rules", "--framework", "hugging_face_trainer", "--output", rules.to_str().unwrap()]);
+    // Inspect the checkpoint - Purpose: Run the real command
+    let (code, report, _) = run_program(&folder, &["inspect", "--checkpoint", ".", "--rules", rules.to_str().unwrap()]);
+    // Check the exit code - Purpose: A missing part is a finding
+    assert_eq!(code, 1, "{report}");
+    // Check the named part - Purpose: The user must learn what is missing
+    assert_eq!(report["findings"][0]["part"], "optimizer_state");
+    // Check there is only one finding - Purpose: The other parts are present
+    assert_eq!(report["findings"].as_array().unwrap().len(), 1);
+}
+
+// Define a test - Purpose: An empty value counts as missing
+#[test]
+fn chicago_inspect_empty_key_counts_as_missing() {
+    // Make the folder - Purpose: Hold the checkpoint
+    let folder = scratch_folder("empty_key");
+    // Write a single file checkpoint with an empty optimizer - Purpose: Present but holding nothing
+    std::fs::write(folder.join("last.pt"), pickle_archive(&dictionary_pickle(&[("model", true), ("optimizer", false), ("scheduler", true), ("rng_state", true), ("step", true), ("epoch", true)]))).unwrap();
+    // Write the rules elsewhere - Purpose: Use the shipped rule set
+    let rules = scratch_folder("empty_key_rules").join("rules.json");
+    // Print the rules - Purpose: The inspect command reads a file
+    run_program(&folder, &["default_rules", "--framework", "pytorch_dictionary", "--output", rules.to_str().unwrap()]);
+    // Inspect the single file - Purpose: A file location is allowed
+    let (code, report, _) = run_program(&folder, &["inspect", "--checkpoint", "last.pt", "--rules", rules.to_str().unwrap()]);
+    // Check the outcome - Purpose: Only the optimizer is missing
+    assert_eq!((code, report["findings"][0]["part"].as_str()), (1, Some("optimizer_state")), "{report}");
+}
+
+// Define a test - Purpose: A hostile pickle runs nothing
+#[test]
+fn chicago_inspect_hostile_pickle_runs_nothing() {
+    // Make the folder - Purpose: The marker file would appear here
+    let folder = scratch_folder("hostile");
+    // Name the marker - Purpose: Its existence would prove code ran
+    let marker = folder.join("ran");
+    // Build a stream that calls the system shell when loaded - Purpose: The classic attack
+    let mut stream = b"\x80\x02}(X\x05\x00\x00\x00modelcos\nsystem\nX".to_vec();
+    // Build the shell command - Purpose: It would create the marker
+    let command = format!("touch {}", marker.display());
+    // Add the command length - Purpose: Complete the text item
+    stream.extend((command.len() as u32).to_le_bytes());
+    // Add the command - Purpose: The argument of the call
+    stream.extend(command.as_bytes());
+    // Call it and close the dictionary - Purpose: Finish the hostile stream
+    stream.extend(b"\x85Ru.");
+    // Read the key names - Purpose: This must only read
+    let keys = pickle_listing_read_stream(&stream).unwrap();
+    // Check the key is listed - Purpose: Reading still works
+    assert!(keys.iter().any(|key| key.path == "model"));
+    // Check nothing ran - Purpose: The promise of the tool
+    assert!(!marker.exists());
+}
+
+// Define a test - Purpose: Broken input is refused with the right code
+#[test]
+fn chicago_inspect_broken_archive_and_duplicate_keys_are_refused() {
+    // Make the folder - Purpose: Hold the inputs
+    let folder = scratch_folder("broken");
+    // Write a truncated archive - Purpose: A half saved file after a stop
+    std::fs::write(folder.join("half.pt"), &pickle_archive(&dictionary_pickle(&[("model", true)]))[..30]).unwrap();
+    // Write rules with a repeated key - Purpose: The tool refuses these
+    std::fs::write(folder.join("repeated.json"), r#"{"schema_version":1,"schema_version":1,"name":"x","required_parts":[]}"#).unwrap();
+    // Write good rules - Purpose: Needed to reach the checkpoint
+    std::fs::write(folder.join("good.json"), r#"{"schema_version":1,"name":"x","required_parts":[{"part":"model","any_of":[{"file":"*"}]}]}"#).unwrap();
+    // Inspect the truncated file - Purpose: It cannot be read
+    assert_eq!(run_program(&folder, &["inspect", "--checkpoint", "half.pt", "--rules", "good.json"]).0, 3);
+    // Inspect with the repeated key - Purpose: A schema error
+    assert_eq!(run_program(&folder, &["inspect", "--checkpoint", "half.pt", "--rules", "repeated.json"]).0, 2);
+    // Inspect a location that is not there - Purpose: Unreadable input
+    assert_eq!(run_program(&folder, &["inspect", "--checkpoint", "absent", "--rules", "good.json"]).0, 3);
+}
+
+// Define a test - Purpose: A listing made elsewhere can be inspected
+#[test]
+fn chicago_inspect_accepts_a_checkpoint_listing() {
+    // Make the folder - Purpose: Hold the inputs
+    let folder = scratch_folder("listing");
+    // Write a listing - Purpose: File names and keys without any checkpoint
+    std::fs::write(folder.join("listing.json"), r#"{"schema_version":1,"files":[{"name":"last.ckpt","size":10,"keys":["state_dict","global_step"]}]}"#).unwrap();
+    // Write rules - Purpose: Ask for two parts, one absent
+    std::fs::write(folder.join("rules.json"), r#"{"schema_version":1,"name":"x","required_parts":[{"part":"weights","any_of":[{"file":"*.ckpt","key":"state_dict"}]},{"part":"optimizer","any_of":[{"file":"*.ckpt","key":"optimizer_states"}]}]}"#).unwrap();
+    // Inspect the listing - Purpose: Run the real command
+    let (code, report, _) = run_program(&folder, &["inspect", "--listing", "listing.json", "--rules", "rules.json"]);
+    // Check the outcome - Purpose: Exactly the absent part
+    assert_eq!((code, report["findings"][0]["part"].as_str()), (1, Some("optimizer")), "{report}");
+}
+
+// Define a test - Purpose: Streams written by Python's own saver are read, with keys and shapes
+#[test]
+fn chicago_inspect_reads_streams_written_by_the_python_saver() {
+    // Check both protocols - Purpose: Older and newer instructions
+    for name in ["protocol_2.pt", "protocol_4.pt"] {
+        // Open the fixture - Purpose: Made by the script beside it
+        let file = std::fs::File::open(format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        // Read the keys - Purpose: Without unpickling
+        let keys = resume_equivalence_test::pickle_listing::pickle_listing_read_archive(file).unwrap();
+        // Define a lookup - Purpose: Find one path
+        let find = |path: &str| keys.iter().find(|key| key.path == path).unwrap_or_else(|| panic!("{name}: {path} missing"));
+        // Check a tensor shape - Purpose: From the builder arguments
+        assert_eq!(find("model.layer.weight").shape, Some(vec![3, 2]));
+        // Check nested optimizer state and emptiness - Purpose: Rules depend on both
+        assert!(!find("optimizer.state.0.exp_avg").empty && !find("optimizer.param_groups.0.lr").empty && find("scheduler").empty && !find("step").empty);
+    }
+}

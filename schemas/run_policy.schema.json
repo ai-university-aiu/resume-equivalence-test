@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Run policy",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tolerance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "tolerance": {
+      "type": "number",
+      "minimum": 0
+    },
+    "relative_tolerance": {
+      "type": "number",
+      "minimum": 0
+    },
+    "resume_command": {
+      "type": "string"
+    },
+    "log": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "step_key": {
+          "type": "string"
+        },
+        "loss_key": {
+          "type": "string"
+        },
+        "line_pattern": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2592000
+    },
+    "checkpoint_folder": {
+      "type": "string"
+    },
+    "rules_file": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

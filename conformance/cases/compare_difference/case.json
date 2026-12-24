@@ -1,0 +1,32 @@
+{
+  "arguments": [
+    "compare",
+    "--reference_log",
+    "reference.log",
+    "--resumed_log",
+    "resumed.log",
+    "--tolerance",
+    "0.001"
+  ],
+  "exit_code": 1,
+  "report": {
+    "schema_version": 1,
+    "tool": "resume_equivalence_test",
+    "command": "compare",
+    "verdict": "different",
+    "findings": [
+      {
+        "kind": "loss_difference",
+        "detail": "step 2: reference 3, resumed 3.5",
+        "step": 2
+      }
+    ],
+    "details": {
+      "compared_steps": 2,
+      "difference_count": 1,
+      "first_differing_step": 2,
+      "relative_tolerance": 0.0,
+      "tolerance": 0.001
+    }
+  }
+}

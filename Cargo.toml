@@ -1,0 +1,33 @@
+[package]
+name = "resume_equivalence_test"
+version = "0.1.0"
+edition = "2024"
+description = "Checks that a checkpoint holds what a resume needs, then kills and resumes a training command and compares the losses."
+license = "Apache-2.0"
+repository = "https://github.com/ai-university-aiu/resume-equivalence-test"
+
+[lib]
+name = "resume_equivalence_test"
+path = "src/lib.rs"
+
+[[bin]]
+name = "resume_equivalence_test"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+futures = { version = "0.3.34", default-features = false, features = ["std"], optional = true }
+libc = "0.2"
+object_store = { version = "0.13", default-features = false, optional = true }
+regex = "1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.55.0", features = ["rt"], optional = true }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+jsonschema = { version = "0.67.0", default-features = false }
+proptest = "1.12.0"
+
+[features]
+cloud_storage = ["dep:object_store", "dep:tokio", "dep:futures", "object_store/gcp", "object_store/aws", "object_store/azure"]

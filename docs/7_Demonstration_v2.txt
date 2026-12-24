@@ -1,0 +1,21 @@
+Repository: resume-equivalence-test - Version 2 - 2026-12-24
+
+DEMONSTRATION
+
+These steps were run on 2026-12-24.
+
+THE MISSING PART
+
+A folder with weights and a trainer state file, inspected with the hugging_face_trainer rules, reported optimizer_state, learning_rate_schedule, and random_generator_state as missing, with exit code 1.
+
+THE GOOD RESUME
+
+The toy script, killed at step 10, was reported equivalent over 30 steps with exit code 0.
+
+THE SILENT MISTAKE
+
+With FORGET_OPTIMIZER=1 the same run was reported different, first at step 9, with exit code 1.
+
+THE HOSTILE FILE
+
+This is shown by the test chicago_inspect_hostile_pickle_runs_nothing.

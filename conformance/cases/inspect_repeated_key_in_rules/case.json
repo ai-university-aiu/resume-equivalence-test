@@ -1,0 +1,11 @@
+{
+  "arguments": [
+    "inspect",
+    "--listing",
+    "listing.json",
+    "--rules",
+    "rules.json"
+  ],
+  "exit_code": 2,
+  "report": null
+}

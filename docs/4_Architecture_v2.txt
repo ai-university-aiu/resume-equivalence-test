@@ -1,0 +1,85 @@
+Repository: resume-equivalence-test - Version 2 - 2026-12-24
+
+ARCHITECTURE
+
+CRATE LAYOUT
+
+One Rust crate, a package of Rust code, holds a library and a command-line program.
+
+MODULE LIST
+
+• command_line reads arguments, calls the library, writes the report, and chooses the exit code.
+
+• error_model defines the three error kinds and their exit codes.
+
+• strict_json parses JSON and refuses repeated keys.
+
+• storage lists and reads files, locally or through cloud_storage.
+
+• pickle_listing reads key names from PyTorch zip archives without constructing anything.
+
+• checkpoint builds the checkpoint listing.
+
+• rules holds rule sets, the defaults, and matching.
+
+• log_reading turns output lines into step records.
+
+• comparison compares step records.
+
+• policy reads the run policy.
+
+• process_running starts a shell command and kills its process group.
+
+• run_harness performs the three phases and depends only on an interface to process_running, so that tests can replace it.
+
+• report defines the report and its findings.
+
+DATA FLOW
+
+A location goes through storage to checkpoint, then rules, then report.
+
+Two logs go through log_reading to comparison, then report.
+
+A command goes through run_harness, which calls process_running three times, then comparison, then report.
+
+STORAGE ADAPTER DESIGN
+
+Storage offers two operations: list the files under a location, and open one file for reading at any position.
+
+The cloud form reads byte ranges, so large weight files are not downloaded to learn their key names.
+
+The cloud adapters use the open source object_store crate behind the cloud_storage feature.
+
+ERROR MODEL
+
+Configuration errors exit 2, unreadable inputs exit 3, internal errors exit 4, and errors are printed as JSON on the error stream.
+
+SECURITY
+
+Checkpoint content is data only, every size is limited, and nesting depth is limited.
+
+File names found in a zip archive are never used to write anything.
+
+The user command is run as given and is not sandboxed, and the documentation says so.
+
+OBSERVABILITY
+
+The three phase outputs are kept in the work folder, whose path the report names.
+
+TECHNOLOGY CHOICES AND REASONS
+
+• Rust for one self-contained program.
+
+• serde_json for JSON, clap for arguments, zip for archive listings, libc for signalling a process group.
+
+• A small pickle instruction reader written here, because a general unpickling library would construct objects.
+
+THE ADDITION OF LATER LANGUAGES
+
+Other languages call the command line and read the JSON reports.
+
+CHANGES IN VERSION TWO
+
+The regex crate reads plain text log lines.
+
+The cloud adapter needs a listing request from the store, which the Google storage testbench does not offer.

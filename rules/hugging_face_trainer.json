@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "hugging_face_trainer",
+  "required_parts": [
+    {"part": "model_weights", "any_of": [{"file": "model.safetensors"}, {"file": "model-*.safetensors"}, {"file": "pytorch_model.bin"}, {"file": "pytorch_model-*.bin"}]},
+    {"part": "optimizer_state", "any_of": [{"file": "optimizer.pt"}, {"file": "optimizer.bin"}]},
+    {"part": "learning_rate_schedule", "any_of": [{"file": "scheduler.pt"}, {"file": "scheduler.bin"}]},
+    {"part": "random_generator_state", "any_of": [{"file": "rng_state.pth"}, {"file": "rng_state_*.pth"}]},
+    {"part": "step_counter", "any_of": [{"file": "trainer_state.json", "key": "global_step"}]},
+    {"part": "data_position", "any_of": [{"file": "trainer_state.json", "key": "epoch"}]}
+  ]
+}

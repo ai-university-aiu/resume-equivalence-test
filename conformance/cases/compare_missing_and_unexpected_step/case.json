@@ -1,0 +1,37 @@
+{
+  "arguments": [
+    "compare",
+    "--reference_log",
+    "reference.log",
+    "--resumed_log",
+    "resumed.log",
+    "--tolerance",
+    "0.001"
+  ],
+  "exit_code": 1,
+  "report": {
+    "schema_version": 1,
+    "tool": "resume_equivalence_test",
+    "command": "compare",
+    "verdict": "different",
+    "findings": [
+      {
+        "kind": "missing_step",
+        "detail": "step 2 is in the reference run and not in the resumed run",
+        "step": 2
+      },
+      {
+        "kind": "unexpected_step",
+        "detail": "step 4 is in the resumed run and not in the reference run",
+        "step": 4
+      }
+    ],
+    "details": {
+      "compared_steps": 2,
+      "difference_count": 2,
+      "first_differing_step": 2,
+      "relative_tolerance": 0.0,
+      "tolerance": 0.001
+    }
+  }
+}

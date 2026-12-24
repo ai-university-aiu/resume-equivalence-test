@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "files": [
+    {
+      "name": "last.ckpt",
+      "size": 100,
+      "keys": [
+        "state_dict",
+        "optimizer_states"
+      ]
+    }
+  ]
+}

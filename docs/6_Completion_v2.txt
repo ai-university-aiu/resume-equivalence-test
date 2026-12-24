@@ -1,0 +1,39 @@
+Repository: resume-equivalence-test - Version 2 - 2026-12-24
+
+COMPLETION
+
+Version 0.1.0 is built.
+
+MEASURED ON ONE LINUX COMPUTER
+
+• cargo test: 26 tests, all passed.
+
+• cargo test --all-features: 27 tests, all passed, run with EMULATOR_TESTS=1.
+
+• cargo clippy --all-targets, default and all features: no warnings.
+
+• Comment coverage: a script found no uncommented line among 1286 code lines of Rust and shell, and the Python fixture script was checked the same way.
+
+PLATFORMS
+
+• Local files: tested.
+
+• Amazon: reading and writing tested against moto only.
+
+• Azure: reading and writing tested against Azurite only.
+
+• Google: reading tested against fake-gcs-server only, and writing is untested.
+
+• No real cloud was contacted. macOS and Windows are untested, and run needs a Unix-like system.
+
+NOT DONE
+
+• No checkpoint written by PyTorch, PyTorch Lightning, or Hugging Face was tested, so the default rule sets are unverified.
+
+• No real training framework was run under the harness.
+
+• The reference run is not repeated to detect nondeterminism.
+
+• Thin libraries for other languages, performance measurements, and continuous integration.
+
+• The paper is not submitted anywhere.

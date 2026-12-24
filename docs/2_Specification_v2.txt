@@ -1,0 +1,159 @@
+Repository: resume-equivalence-test - Version 2 - 2026-12-24
+
+SPECIFICATION
+
+This document is the Product Requirements Document of resume_equivalence_test.
+
+TERMS USED IN THIS DOCUMENT
+
+• A part is one thing a checkpoint must hold, such as optimizer state.
+
+• A rule set is a JSON file that lists the required parts and how to recognise each one.
+
+• A safetensors file is a model file whose start, the header, lists tensor names and shapes as JSON.
+
+• A tensor is a block of numbers with a shape.
+
+• A tolerance is the largest difference between two numbers that still counts as equal.
+
+• A finding is a problem the tool reports.
+
+THE DATA MODEL
+
+• Checkpoint listing: files, each with a name, a size, and the key paths found inside, where a key path is names joined by dots such as optimizer.param_groups.
+
+• Rule set: schema_version, name, and required_parts, each with part and any_of, a list of matchers holding file and optionally key.
+
+• Step record: a whole number step and a loss number.
+
+• Run policy: schema_version, tolerance, and optionally relative_tolerance, resume_command, log, timeout_seconds, checkpoint_folder, and rules_file.
+
+• Report: schema_version, tool, command, verdict, findings, and command-specific details.
+
+THE COMMANDS
+
+• resume_equivalence_test inspect --checkpoint LOCATION --rules RULES, or with --listing FILE in place of --checkpoint
+
+• resume_equivalence_test compare --reference_log FILE --resumed_log FILE --tolerance NUMBER, optionally with --relative_tolerance and --line_pattern
+
+• resume_equivalence_test run --command TEXT --kill_at_step NUMBER --policy FILE, optionally with --work_folder
+
+• resume_equivalence_test default_rules --framework NAME
+
+• Every command accepts --output to write the report to a location instead of the screen.
+
+THE FUNCTIONAL REQUIREMENTS
+
+• Read a checkpoint folder or single file, listing file names, safetensors header names, PyTorch zip archive key paths, and the keys of JSON files.
+
+• Never construct an object, import a module, or call a function because of anything inside a checkpoint.
+
+• Accept instead of a folder a checkpoint listing JSON file that the user produced by other means.
+
+• Count a part as missing when no matcher finds a file of nonzero size, or when a matched key holds nothing.
+
+• Ship documented default rule sets named hugging_face_trainer, pytorch_dictionary, and pytorch_lightning.
+
+• Read loss lines as text with a configurable pattern, as JSON lines, or as comma separated values (CSV).
+
+• Compare by absolute tolerance, and also by relative tolerance when one is given.
+
+• Treat a loss that is not a finite number as a difference.
+
+• Report a reference step missing from the resumed run, and a resumed step absent from the reference.
+
+• In run mode start each phase in its own run folder, passed in the environment variable RESUME_EQUIVALENCE_RUN_FOLDER, with the phase name in RESUME_EQUIVALENCE_PHASE.
+
+• Kill the whole process group with the signal SIGKILL, which cannot be caught, as soon as a printed step reaches the kill step.
+
+• Resume in the same run folder as the interrupted phase.
+
+• Report the kill step asked for and the last step actually printed before the kill.
+
+• Report a finding when the resumed run starts again at or before the first reference step.
+
+• Report a finding when the interrupted run already printed the last reference step, because the interruption was not exercised.
+
+• When checkpoint_folder is given, compare the file names, key paths, and tensor shapes of the final reference and resumed checkpoints, and when rules_file is also given, inspect the checkpoint left after the kill.
+
+EXIT CODES
+
+• 0 success, meaning complete or equivalent.
+
+• 1 finding, meaning a missing part or a difference.
+
+• 2 configuration or schema error, including a command that fails in the reference phase and a kill step the run never reaches.
+
+• 3 unreadable input.
+
+• 4 internal error.
+
+LIMITS
+
+• Repeated JSON keys are refused.
+
+• Logs and listings are at most 64 mebibytes, rule sets and policies at most 1 mebibyte, a JSON file inside a checkpoint larger than 64 mebibytes is not read, a safetensors header at most 100 mebibytes, the pickle stream inside an archive at most 64 mebibytes, and a checkpoint at most 100000 files.
+
+• Each run phase has a timeout, by default 3600 seconds.
+
+ACCEPTANCE CRITERIA
+
+• A folder missing its optimizer file yields exit 1 and names optimizer_state.
+
+• A hostile pickle that would run a command when loaded runs nothing when inspected.
+
+• A toy training script that saves everything is reported equivalent after a real kill.
+
+• The same script that forgets its optimizer memory is reported different, with the first differing step.
+
+• The same inputs give byte for byte the same inspect and compare reports.
+
+SUCCESS METRICS
+
+• All acceptance criteria pass as automated tests.
+
+FAILURE MODES AND GUARDRAILS
+
+• Frameworks name keys differently, so rule sets are data that the user can change.
+
+• Nondeterministic arithmetic, common on graphics processors, gives small differences, so a tolerance is required and printed, and exact claims need deterministic settings.
+
+• Output held back in a buffer delays the kill, so PYTHONUNBUFFERED is set and the last printed step is reported.
+
+PORTABILITY REQUIREMENTS
+
+• The default build reads local files only.
+
+• The optional cloud_storage feature reads gs://, s3://, and abfss:// locations.
+
+• The run command needs a Unix-like system such as Linux, and works on any cloud virtual machine of that kind.
+
+LANGUAGE REACH TIERS
+
+• Tier one is the command line with JSON and published JSON schemas, and it is the only tier in version 0.1.0.
+
+ASSUMPTIONS AND DEPENDENCIES
+
+• The training command prints one line per step holding the step number and the loss.
+
+• The training command saves its checkpoints under the run folder and resumes from there by itself or through resume_command.
+
+• The tool shares no code with any other tool.
+
+NON-GOALS
+
+• Making jobs resumable, storing checkpoints, choosing save frequency, comparing tensor values, and distributed training.
+
+OPEN QUESTIONS
+
+• Those listed in the Definition, with the defaults stated there.
+
+CHANGES IN VERSION TWO
+
+Added after coding showed the need:
+
+• A safetensors file shorter than its header promises is unreadable input.
+
+• A work folder that is not empty is refused, because old checkpoints would fake a resume.
+
+• A damaged checkpoint left by the kill is a finding named unreadable_checkpoint_after_kill.
