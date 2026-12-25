@@ -1,0 +1,63 @@
+Repository: resume-equivalence-test - Version 6 - 2026-12-25
+
+COMPLETION
+
+Version 0.1.0 is built.
+
+MEASURED ON ONE LINUX COMPUTER
+
+• cargo test: 30 tests, all passed.
+
+• cargo test --all-features: 31 tests, all passed, run with EMULATOR_TESTS=1.
+
+• cargo clippy --all-targets, default and all features: no warnings.
+
+PLATFORMS
+
+• Local files: tested.
+
+• Amazon: reading and writing tested against moto only.
+
+• Azure: reading and writing tested against Azurite only.
+
+• Google: reading tested against fake-gcs-server only, and writing is untested.
+
+• No real cloud was contacted. macOS and Windows are untested, and run needs a Unix-like system.
+
+TRIAL WITH REAL FILES
+
+• A trial on one Linux computer used PyTorch 2.15 on the processor: the key reader read three files written by PyTorch without loading them, and a small transformer training job resumed correctly was reported equivalent while the same job made to forget its optimizer memory or its random generator state was reported different.
+
+• The job had no resume code of its own, so it was written for the trial.
+
+• A further trial used PyTorch Lightning 2.6.6 and Hugging Face accelerate 1.16.0 on the processor, with small jobs written for the trial: resumes that restored all state were reported equivalent, and resumes that dropped the optimizer memory, the learning rate schedule, the random generator state, the data position or the whole checkpoint were reported different.
+
+• The pytorch_lightning rule set reported complete on full Lightning checkpoints and named the missing parts in a weights-only checkpoint and in one without a schedule.
+
+NOT DONE
+
+• No checkpoint written by the Hugging Face Trainer was tested, so that rule set is unverified, and there is no rule set for Hugging Face accelerate.
+
+• Logs that count epochs and not steps need a line_pattern written by the user.
+
+• Version 0.1.0 has no release; these changes are on the main branch.
+
+• The reference run is not repeated to detect nondeterminism.
+
+• Thin libraries for other languages, performance measurements, and continuous integration.
+
+• The paper is not submitted anywhere.
+
+SECOND INDEPENDENT REVIEW AND REPAIR
+
+Tests after the repair: 33 passed with all features, 32 with none, lint tool clean.
+
+The reviewer's first-offered fix would have been a regression dressed as a repair: broadening what counts as "empty" to include every Opaque node with no shape and no keys would have silently reclassified raw bytes values, byte arrays, old-style constructions, and persistent-id blocks, none of which this tool was ever meant to judge the content of, as missing. Checking a plausible fix against what the surrounding code deliberately leaves unread, not only against the one case the reviewer demonstrated, is what kept this repair narrow instead of trading one honest gap for a dishonest false alarm.
+
+THIRD INDEPENDENT REVIEW AND REPAIR
+
+Tests after the repair: 35 passed with all features, 34 with none, lint tool clean.
+
+A third reviewer found that the second review's own repair, careful as it was about REDUCE and NEWOBJ call arguments, had not touched BUILD's own state at all: a class with __slots__ gives BUILD a two part state, a plain dictionary half paired with a second dictionary of slot values, and the BUILD handler only ever recognized a plain dictionary by itself. The second, real dictionary of slot attributes was silently discarded, so a slots-only object given one genuine attribute was reported as holding nothing, the same false emptiness the second review had just closed for the call-argument path, left open in the state path instead.
+
+The repair reads both halves of the two part state for a plain dictionary and merges whatever keys either one holds, matching what Python's own default __setstate__ does with this exact shape, and marks the target as carrying unread content whenever either half is something other than a dictionary or an explicit None, so a shape the tool still does not model is never mistaken for emptiness. This is the third round in which an independent review has found a gap in how this one requirement, telling a genuinely empty custom object apart from one this tool merely did not read, was implemented; the two earlier rounds fixed the REDUCE and NEWOBJ construction path, this one fixes the separate BUILD state path, and no reviewer has yet tried every pickle opcode this tool reads for a fourth such gap.

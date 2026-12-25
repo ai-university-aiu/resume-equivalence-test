@@ -1,0 +1,61 @@
+Repository: resume-equivalence-test - Version 6 - 2026-12-25
+
+REFINEMENT
+
+This document plans how the design is improved through testing.
+
+TEST PLAN
+
+Both schools of test-driven development are used, which means a test is written and seen to fail before the code that satisfies it.
+
+• London School tests drive run_harness with a scripted stand-in for process_running and check what it was asked to do.
+
+• Chicago School tests use real files, real archives, and a real toy training script that is really killed.
+
+• Property tests, which try many generated inputs, check that equal logs are always equivalent, that a change beyond tolerance is always found, and that random bytes never crash the pickle reader.
+
+• Conformance cases are fixed inputs with expected exit codes and reports.
+
+• Emulator tests check the three cloud address forms against free local stand-ins.
+
+DECISIONS TO REVIEW
+
+• The default rule sets are a starting point and need checking against each framework version.
+
+• The data position is judged from the step and epoch counters in the default rule sets, because these frameworks derive the position from them.
+
+REFINEMENT STATUS
+
+Version 0.1.0 is built and tested.
+
+WHAT THE TESTS FOUND
+
+• The first run of the tests against empty stand-ins failed all 19 tests then written, as intended.
+
+• The conformance, schema, limit, emulator, and Python stream tests were added after the code they check, so they were not seen to fail first, except the conformance and schema tests, which failed until their files existed.
+
+• An upload step in the emulator test hung against moto and was replaced by a different upload request with a time limit.
+
+• The Google storage testbench could not serve the listing request or the single object lookup, so it was removed from the tests.
+
+• The lint tool asked for one named type in a test, which was added.
+
+• A trial with files written by PyTorch found that the pytorch_dictionary rule set reported saved parts as missing when they were named weights, model_state, optimizer_state, scheduler_state or lr_scheduler_state_dict, or when the file held only layer weights; each was first written as a failing test and then fixed.
+
+• A trial with PyTorch Lightning found that a correct resume was reported different when the job kept its best checkpoints by a measured value, because the checkpoint keys held the full path of the run folder; this was written as a failing test and then fixed.
+
+WHAT A SECOND INDEPENDENT REVIEW FOUND
+
+An independent reviewer, told only the README, the Specification, and the source, found that `inspect` reported a checkpoint complete when a required key held a custom object pickled with zero captured state (__reduce__ returning (Class, ()), no BUILD call), because pickle_listing_walk's emptiness check recognized an empty dictionary, list, or tuple, but never an Opaque node, regardless of whether it actually held anything.
+
+The reviewer's own suggested one-line fix (treat every Opaque node with no shape and no keys as empty) was checked before being used, and found to be too broad: several other opcodes already push an Opaque node with no shape and no keys to stand in for content this tool deliberately never reads at all, such as a raw bytes value, a byte array, an old style construction, and a persistent-id stored tensor block; their own comments in the source say so ("Content is not needed", "The block is never read"). Applying the suggested fix as given would have reported many genuinely complete checkpoints as missing a part, trading one real gap for a worse and wider one.
+
+The fix actually made distinguishes these cases by where the Opaque node came from: a call (REDUCE or NEWOBJ) is marked as carrying unread, real state whenever its constructor received any argument at all, and only a call with no arguments and no later BUILD state is eligible to be found empty. A raw bytes value, byte array, old style construction, and persistent-id block are unconditionally marked as carrying unread state, exactly as before. Two tests were added in tests/chicago_inspect.rs: one proves a zero-argument custom object with no state counts as missing, and one proves a custom object whose constructor received a real, unmodeled argument still counts as present, so the fix does not quietly become the same over-broad rule the reviewer first proposed.
+
+WHAT A THIRD INDEPENDENT REVIEW FOUND
+
+A third reviewer, with no part in writing this tool or either review above, and told only the README, the Specification, and the source, found that the BUILD opcode's own handler only ever read a plain dictionary state, matching Node::Dictionary and nothing else. The standard pickle form for a class with __slots__ gives BUILD a two part state instead, a plain dictionary half (or None) paired with a second dictionary of slot values, and that second, real dictionary of attributes was silently thrown away: pairs stayed empty, the object's own call had received zero constructor arguments, so the object was reported as holding nothing even though BUILD plainly gave it a real attribute.
+
+This was independently rebuilt before anything was changed, both with a hand built pickle stream and with a real file pickled by a stock Python interpreter from an actual class with __slots__, given one real attribute, and run through the real compiled binary: a rule requiring that key reported the checkpoint incomplete, missing_part, even though the attribute genuinely was present.
+
+The fix widens the BUILD handler to also recognize the two part shape: a two item tuple state is read by checking each half for a plain dictionary, merging the keys found in either one, and treating None in either half as deliberately empty, matching what Python's own default __setstate__ does with this exact shape. A state of any other shape, one this tool does not model at all, marks the target as carrying unread content, the same as every other unmodeled case already does, so it can never be mistaken for emptiness either. Two tests were added in tests/chicago_inspect.rs: one proves a slots object given one real attribute through this two part state counts as present, and one proves a slots object given truly nothing (None paired with an empty dictionary) still counts as missing, so the fix widens what is read correctly without quietly making every two part BUILD state count as non-empty regardless of its content.
