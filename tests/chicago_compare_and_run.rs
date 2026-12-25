@@ -94,3 +94,35 @@ fn chicago_run_restart_from_the_beginning_is_a_finding() {
     // Check the outcome - Purpose: Equal numbers alone are not a resume
     assert_eq!((code, report["findings"][0]["kind"].as_str()), (1, Some("restarted_from_beginning")), "{report}");
 }
+
+// Define a test - Purpose: A key that names its own run folder is not a difference between the two runs
+#[test]
+fn chicago_run_keys_holding_the_run_folder_path_are_equivalent() {
+    // Save a key that holds the folder as given - Purpose: Frameworks remember their best files by full path
+    let given = "mkdir -p \"$RESUME_EQUIVALENCE_RUN_FOLDER/checkpoint\"; printf '{\"best_k_models\":{\"%s/checkpoint/best\":1}}' \"$RESUME_EQUIVALENCE_RUN_FOLDER\" > \"$RESUME_EQUIVALENCE_RUN_FOLDER/checkpoint/given.json\"; ";
+    // Save a key that holds the folder with links followed - Purpose: Some frameworks store the resolved path
+    let resolved = "printf '{\"best_k_models\":{\"%s/checkpoint/best\":1}}' \"$(cd \"$RESUME_EQUIVALENCE_RUN_FOLDER\" && pwd -P)\" > \"$RESUME_EQUIVALENCE_RUN_FOLDER/checkpoint/resolved.json\"; ";
+    // Make the folder - Purpose: Hold the policy and a linked work folder
+    let folder = scratch_folder("run_folder_keys");
+    // Write the policy - Purpose: Exact comparison and checkpoint comparison
+    std::fs::write(folder.join("policy.json"), r#"{"schema_version":1,"tolerance":0,"checkpoint_folder":"checkpoint","timeout_seconds":60}"#).unwrap();
+    // Make the real work folder - Purpose: The link points here
+    std::fs::create_dir_all(folder.join("real_work")).unwrap();
+    // Link to it - Purpose: The given path and the resolved path then differ
+    std::os::unix::fs::symlink(folder.join("real_work"), folder.join("linked_work")).unwrap();
+    // Run the harness through the link - Purpose: Kill, resume, and compare for real
+    let (code, report, error) = run_program(&folder, &["run", "--command", &format!("{given}{resolved}{TOY_COMMAND}"), "--kill_at_step", "10", "--policy", "policy.json", "--work_folder", "linked_work"]);
+    // Check the outcome - Purpose: No finding at all
+    assert_eq!((code, report["verdict"].as_str()), (0, Some("equivalent")), "{report} {error}");
+}
+
+// Define a test - Purpose: A key that really differs between the runs is still a finding
+#[test]
+fn chicago_run_keys_that_differ_beyond_the_run_folder_are_reported() {
+    // Save a key that names the phase - Purpose: The reference and interrupted checkpoints then differ
+    let prefix = "mkdir -p \"$RESUME_EQUIVALENCE_RUN_FOLDER/checkpoint\"; printf '{\"%s/%s\":1}' \"$RESUME_EQUIVALENCE_RUN_FOLDER\" \"$RESUME_EQUIVALENCE_PHASE\" > \"$RESUME_EQUIVALENCE_RUN_FOLDER/checkpoint/phase.json\"; ";
+    // Run the harness - Purpose: Kill at step ten
+    let (code, report, error) = chicago_run_toy("run_folder_differs", prefix, "10");
+    // Check the outcome - Purpose: The difference in the checkpoint is kept
+    assert_eq!((code, report["findings"][0]["kind"].as_str()), (1, Some("checkpoint_listing_difference")), "{report} {error}");
+}

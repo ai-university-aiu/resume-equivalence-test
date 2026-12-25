@@ -1,0 +1,131 @@
+Repository: resume-equivalence-test - Version 3 - 2026-12-25
+
+PSEUDOCODE
+
+This document gives the algorithms of resume_equivalence_test in English Readable Code (ERC), a formal notation of structured English sentences that translate mechanically into code.
+
+INSPECTING A CHECKPOINT
+
+Define a function called checkpoint_read_listing with parameter location that performs the following operations:
+
+Call the function storage_list_files with parameter location and store the result in files.
+
+If the number of files is greater than the file limit, then return an unreadable input error to the calling function.
+
+For each file in files:
+
+If the name of file ends with safetensors, then call the function checkpoint_read_safetensors with parameter file and store the key paths in file.
+
+Else if file begins with the zip archive signature, then call the function pickle_listing_read_archive with parameter file, returning an unreadable input error if the archive is damaged, and store the key paths in file.
+
+Else if the name of file ends with json, then call the function checkpoint_json_keys with parameter file and store the key paths in file.
+
+Otherwise, store no key paths in file.
+
+End the loop.
+
+Return files to the calling function.
+
+End the function definition.
+
+READING KEY NAMES WITHOUT UNPICKLING
+
+Define a function called pickle_listing_read_stream with parameter bytes that performs the following operations:
+
+Create a list variable called stack with initial value empty list.
+
+For each instruction in bytes:
+
+If instruction pushes text, a number, or nothing, then push an inert value onto stack.
+
+Else if instruction builds or fills a dictionary or list, then combine inert values on stack.
+
+Else if instruction names a global, rebuilds an object, or calls something, then push an opaque inert value onto stack and call nothing.
+
+Else if instruction is unknown, then return an unreadable input error to the calling function.
+
+Otherwise, continue with the next instruction.
+
+End the loop.
+
+Return the key paths of the value on top of stack to the calling function.
+
+End the function definition.
+
+APPLYING RULES
+
+Define a function called rules_apply with parameters listing and rule_set that performs the following operations:
+
+Create a list variable called findings with initial value empty list.
+
+For each required_part in rule_set:
+
+If no matcher of required_part finds a file of nonzero size with a matching nonempty key, then add a missing_part finding to the end of findings.
+
+End the loop.
+
+Return findings to the calling function.
+
+End the function definition.
+
+COMPARING LOSSES
+
+Define a function called comparison_compare_steps with parameters reference, resumed, and tolerance that performs the following operations:
+
+Create a list variable called findings with initial value empty list.
+
+If resumed is empty, then add a nothing_compared finding to findings.
+
+For each step in reference that is not smaller than the first step of resumed:
+
+If step is absent from resumed, then add a missing_step finding.
+
+Else if either loss is not finite, then add a non_finite_loss finding.
+
+Else if the difference of the two losses is greater than the allowed difference, then add a loss_difference finding.
+
+Otherwise, count step as equal.
+
+End the loop.
+
+For each step in resumed that is absent from reference, add an unexpected_step finding.
+
+If no step was present in both, then add a nothing_compared finding.
+
+Return findings to the calling function.
+
+End the function definition.
+
+RUNNING, KILLING, AND RESUMING
+
+Define a function called run_harness_run with parameters command, kill_step, policy, and runner that performs the following operations:
+
+If the work folder is not empty, then return a configuration error to the calling function.
+
+Call the function process_running_execute with parameters command, the reference folder, and no kill step and store the result in reference.
+
+If reference failed or timed out or printed no step, then return a configuration error to the calling function.
+
+If kill_step is not between the first and the last reference step, then return a configuration error to the calling function.
+
+Call the function process_running_execute with parameters command, the interrupted folder, and kill_step and store the result in interrupted.
+
+If interrupted was not killed by the runner, then return a configuration error to the calling function.
+
+If interrupted printed the last reference step, then add an interruption_not_exercised finding.
+
+If rules_file is present in policy, then inspect the checkpoint in the interrupted folder and add its findings.
+
+Call the function process_running_execute with parameters the resume command, the interrupted folder, and no kill step and store the result in resumed.
+
+If resumed failed, then add a resumed_run_failed finding.
+
+If resumed started at or before the first reference step, then add a restarted_from_beginning finding.
+
+Call the function comparison_compare_steps with the reference steps and the interrupted steps overwritten by the resumed steps, and add its findings.
+
+If checkpoint_folder is present in policy, then compare the two final checkpoint listings, after replacing in every key path of each listing the path of its own run folder, both as given and with links followed, by the word <run_folder>, and add their findings.
+
+Return the report to the calling function.
+
+End the function definition.
