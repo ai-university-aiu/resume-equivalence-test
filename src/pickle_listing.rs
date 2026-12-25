@@ -271,7 +271,30 @@ impl<'a> Machine<'a> {
                 // Stand in for an old style object - Purpose: Nothing is constructed
                 b'o' => { self.pickle_listing_group()?; self.pickle_listing_push(Node::Opaque(None, true, Vec::new())); }
                 // Ignore the state given to an object except its keys - Purpose: Custom state is never run
-                b'b' => { let state = self.pickle_listing_pop()?; let pairs = match &self.nodes[state] { Node::Dictionary(pairs) => pairs.clone(), _ => Vec::new() }; let target = self.pickle_listing_top()?; if let Node::Opaque(_, _, known) = &mut self.nodes[target] { known.extend(pairs); } }
+                b'b' => {
+                    let state = self.pickle_listing_pop()?;
+                    // Read the keys a plain dictionary state gives, or both halves of a slots state - Purpose: __setstate__'s own default accepts either shape
+                    let (pairs, unread) = match &self.nodes[state] {
+                        // A plain dictionary - Purpose: Every key is read
+                        Node::Dictionary(pairs) => (pairs.clone(), false),
+                        // The two part form a class with __slots__ writes - Purpose: dict_state, slots_state
+                        Node::Tuple(items) if items.len() == 2 => {
+                            // Collect pairs from whichever half is itself a dictionary - Purpose: None stands for no plain attributes
+                            let mut pairs = Vec::new();
+                            // Note whether a half holds something this tool cannot read as pairs - Purpose: Never call that emptiness
+                            let mut unread = false;
+                            // Visit both halves - Purpose: Either may hold attributes
+                            for item in items { match &self.nodes[*item] { Node::Dictionary(found) => pairs.extend(found.clone()), Node::Nothing => {} _ => unread = true } }
+                            (pairs, unread)
+                        }
+                        // Anything else is a custom __getstate__ result this tool does not model - Purpose: Never call that emptiness either
+                        Node::Nothing => (Vec::new(), false),
+                        _ => (Vec::new(), true),
+                    };
+                    // Apply what was read, and mark the target unread when something was not - Purpose: A real but unmodeled state must never pass as empty
+                    let target = self.pickle_listing_top()?;
+                    if let Node::Opaque(_, untracked, known) = &mut self.nodes[target] { known.extend(pairs); *untracked = *untracked || unread; }
+                }
                 // Stand in for a stored tensor block - Purpose: The block is never read
                 b'Q' => { self.pickle_listing_pop()?; self.pickle_listing_push(Node::Opaque(None, true, Vec::new())); }
                 // Stand in for a stored block named by a line - Purpose: Old text form

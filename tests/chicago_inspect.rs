@@ -259,3 +259,87 @@ fn chicago_inspect_reduced_object_with_unmodeled_state_is_present() {
     // Check the outcome - Purpose: A real, if unmodeled, constructor argument must not be mistaken for emptiness
     assert_eq!((code, report["verdict"].as_str()), (0, Some("complete")), "{report}");
 }
+
+// Define a function that writes a zero argument construction followed by a slots style BUILD state - Purpose: A real object with __slots__, as a real Python pickler writes it
+fn constructed_then_given_one_slot(stream: &mut Vec<u8>, name: &str) {
+    // Note the class by name only - Purpose: Nothing is ever imported or called
+    stream.push(b'c');
+    // Write the module line - Purpose: GLOBAL takes two newline-terminated lines
+    stream.extend(b"__main__\n");
+    // Write the class name line - Purpose: The second line
+    stream.extend(format!("{name}\n").as_bytes());
+    // Push an empty tuple as the constructor arguments - Purpose: NEWOBJ takes zero captured state here
+    stream.push(b')');
+    // Stand in for the construction - Purpose: Becomes an opaque object with no shape and no pairs yet
+    stream.push(0x81);
+    // Push the plain dictionary half of the state as none - Purpose: A slots only object has no __dict__ entries
+    stream.push(b'N');
+    // Open the slots half as a dictionary - Purpose: One real attribute
+    stream.push(b'}');
+    // Write the attribute name - Purpose: The one slot given a value
+    text_item(stream, "x");
+    // Push its number and set it - Purpose: A real, present value
+    stream.extend([b'K', 5, b's']);
+    // Join both halves into the two part state BUILD expects - Purpose: dict_state, slots_state
+    stream.push(0x86);
+    // Apply the state - Purpose: The real gap this test locks in
+    stream.push(b'b');
+}
+
+// Define a test - Purpose: A slots only object given one real attribute through BUILD counts as present
+#[test]
+fn chicago_inspect_slots_object_with_one_attribute_is_present() {
+    // Make the folder - Purpose: Hold the checkpoint
+    let folder = scratch_folder("slots_present");
+    // Build the stream by hand - Purpose: No torch or Python needed
+    let mut stream = vec![0x80, 2, b'}', b'('];
+    // Write the sampler key - Purpose: The part under test
+    text_item(&mut stream, "sampler");
+    // Give it a slots only object with one real attribute - Purpose: An independent review found this silently read as empty
+    constructed_then_given_one_slot(&mut stream, "EmptySampler");
+    // Set the pair and stop - Purpose: Close the single-entry dictionary
+    stream.extend([b'u', b'.']);
+    // Write the checkpoint file - Purpose: A single archive file
+    std::fs::write(folder.join("last.pt"), pickle_archive(&stream)).unwrap();
+    // Write the same rule as the companion tests - Purpose: Isolate the one key under test
+    std::fs::write(folder.join("rules.json"), r#"{"schema_version":1,"name":"slots","required_parts":[{"part":"data_position","any_of":[{"file":"*","key":"sampler"}]}]}"#).unwrap();
+    // Inspect the file - Purpose: Run the real command
+    let (code, report, _) = run_program(&folder, &["inspect", "--checkpoint", "last.pt", "--rules", "rules.json"]);
+    // Check the outcome - Purpose: A real slot value must not be mistaken for emptiness
+    assert_eq!((code, report["verdict"].as_str()), (0, Some("complete")), "{report}");
+}
+
+// Define a test - Purpose: A slots only object given truly nothing by BUILD still counts as missing
+#[test]
+fn chicago_inspect_slots_object_with_no_attributes_counts_as_missing() {
+    // Make the folder - Purpose: Hold the checkpoint
+    let folder = scratch_folder("slots_empty");
+    // Build the stream by hand - Purpose: No torch or Python needed
+    let mut stream = vec![0x80, 2, b'}', b'('];
+    // Write the sampler key - Purpose: The part under test
+    text_item(&mut stream, "sampler");
+    // Note the class by name only - Purpose: Nothing is ever imported or called
+    stream.push(b'c');
+    // Write the module and class name lines - Purpose: GLOBAL takes two newline-terminated lines
+    stream.extend(b"__main__\nEmptySampler\n");
+    // Push an empty tuple as the constructor arguments - Purpose: Zero captured state
+    stream.push(b')');
+    // Stand in for the construction - Purpose: Becomes an opaque object with no shape and no pairs yet
+    stream.push(0x81);
+    // Push both halves of the state as none and an empty dictionary - Purpose: A slots object with no attribute ever set
+    stream.extend([b'N', b'}']);
+    // Join both halves into the two part state BUILD expects - Purpose: dict_state, slots_state
+    stream.push(0x86);
+    // Apply the state - Purpose: Truly nothing this time
+    stream.push(b'b');
+    // Set the pair and stop - Purpose: Close the single-entry dictionary
+    stream.extend([b'u', b'.']);
+    // Write the checkpoint file - Purpose: A single archive file
+    std::fs::write(folder.join("last.pt"), pickle_archive(&stream)).unwrap();
+    // Write the same rule as the companion tests - Purpose: Isolate the one key under test
+    std::fs::write(folder.join("rules.json"), r#"{"schema_version":1,"name":"slots","required_parts":[{"part":"data_position","any_of":[{"file":"*","key":"sampler"}]}]}"#).unwrap();
+    // Inspect the file - Purpose: Run the real command
+    let (code, report, _) = run_program(&folder, &["inspect", "--checkpoint", "last.pt", "--rules", "rules.json"]);
+    // Check the outcome - Purpose: The two part shape must not, by itself, excuse real emptiness
+    assert_eq!((code, report["findings"][0]["part"].as_str()), (1, Some("data_position")), "{report}");
+}

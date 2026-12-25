@@ -84,7 +84,7 @@ The Google storage testbench could not serve these requests. Real Google writes 
 
 ## Tests
 
-`cargo test` runs 32 tests and `cargo test --all-features` runs 33, all passing on one Linux machine. In the all-features count, the emulator test only prints a skip note unless `EMULATOR_TESTS=1` is set; with it set, it passed against moto, Azurite and fake-gcs-server.
+`cargo test` runs 34 tests and `cargo test --all-features` runs 35, all passing on one Linux machine. In the all-features count, the emulator test only prints a skip note unless `EMULATOR_TESTS=1` is set; with it set, it passed against moto, Azurite and fake-gcs-server.
 
 ## Documents
 
