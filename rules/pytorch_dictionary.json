@@ -2,9 +2,9 @@
   "schema_version": 1,
   "name": "pytorch_dictionary",
   "required_parts": [
-    {"part": "model_weights", "any_of": [{"file": "*", "key": "model"}, {"file": "*", "key": "model_state_dict"}, {"file": "*", "key": "state_dict"}]},
-    {"part": "optimizer_state", "any_of": [{"file": "*", "key": "optimizer"}, {"file": "*", "key": "optimizer_state_dict"}]},
-    {"part": "learning_rate_schedule", "any_of": [{"file": "*", "key": "scheduler"}, {"file": "*", "key": "lr_scheduler"}, {"file": "*", "key": "scheduler_state_dict"}]},
+    {"part": "model_weights", "any_of": [{"file": "*", "key": "model"}, {"file": "*", "key": "model_state_dict"}, {"file": "*", "key": "state_dict"}, {"file": "*", "key": "model_state"}, {"file": "*", "key": "weights"}, {"file": "*", "key": "*.weight"}]},
+    {"part": "optimizer_state", "any_of": [{"file": "*", "key": "optimizer"}, {"file": "*", "key": "optimizer_state_dict"}, {"file": "*", "key": "optimizer_state"}]},
+    {"part": "learning_rate_schedule", "any_of": [{"file": "*", "key": "scheduler"}, {"file": "*", "key": "lr_scheduler"}, {"file": "*", "key": "scheduler_state_dict"}, {"file": "*", "key": "scheduler_state"}, {"file": "*", "key": "lr_scheduler_state_dict"}]},
     {"part": "random_generator_state", "any_of": [{"file": "*", "key": "rng_state"}, {"file": "*", "key": "rng"}, {"file": "*", "key": "random_state"}]},
     {"part": "step_counter", "any_of": [{"file": "*", "key": "step"}, {"file": "*", "key": "global_step"}]},
     {"part": "data_position", "any_of": [{"file": "*", "key": "data_position"}, {"file": "*", "key": "dataloader"}, {"file": "*", "key": "sampler"}, {"file": "*", "key": "epoch"}]}
