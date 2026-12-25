@@ -55,7 +55,8 @@ The command runs through `sh -c` with **your own permissions**. It is not sandbo
 * Exact equality needs deterministic arithmetic. On graphics processors, set a tolerance that fits your job.
 * The reference run is not repeated, so nondeterminism and a broken resume look alike. Run with the same seed, and check your job repeats itself first.
 * If several printed lines match the same step, the last one wins.
-* The default rule sets (`hugging_face_trainer`, `pytorch_dictionary`, `pytorch_lightning`) are starting points. Only `pytorch_dictionary` has been tried on files written by PyTorch. The Lightning set does not require random-number state. Edit them.
+* When `run` compares the two checkpoints, a key that holds its own run folder path is read as `<run_folder>`, so remembered file paths do not count as a difference.
+* The default rule sets (`hugging_face_trainer`, `pytorch_dictionary`, `pytorch_lightning`) are starting points. `pytorch_dictionary` and `pytorch_lightning` (Lightning 2.6.6) have been tried on real files; `hugging_face_trainer` has not. The Lightning set does not require random-number state, and Lightning does not save it, so a job with dropout can pass `inspect` and still be `different` under `run`. There is no rule set for Hugging Face `accelerate`. Edit them.
 * Only archive-format PyTorch files were designed for; the older legacy format gets file-name rules only. The key reader was tested on streams written by Python's `pickle` and tried on a few files written by PyTorch 2.15.
 * `run` needs a Unix-like system. Single-process jobs are what was tested.
 * `compare` cannot tell that a job restarted from the beginning; `run` can.
@@ -83,7 +84,7 @@ The Google storage testbench could not serve these requests. Real Google writes 
 
 ## Tests
 
-`cargo test` runs 28 tests and `cargo test --all-features` runs 29, all passing on one Linux machine. In the all-features count, the emulator test only prints a skip note unless `EMULATOR_TESTS=1` is set; with it set, it passed against moto, Azurite and fake-gcs-server.
+`cargo test` runs 30 tests and `cargo test --all-features` runs 31, all passing on one Linux machine. In the all-features count, the emulator test only prints a skip note unless `EMULATOR_TESTS=1` is set; with it set, it passed against moto, Azurite and fake-gcs-server.
 
 ## Documents
 

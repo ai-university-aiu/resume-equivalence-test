@@ -52,15 +52,35 @@ fn run_harness_listing(folder: &Path) -> Outcome<Vec<ListedFile>> {
     checkpoint_read_listing(storage_open_location(&folder.to_string_lossy())?.as_ref())
 }
 
+// Define a function that hides a run folder's own path in a key - Purpose: The two runs have different folders by design
+fn run_harness_neutral_key(key: &str, folders: &[String]) -> String {
+    // Replace each spelling of the folder with one fixed word - Purpose: Keys that name their own folder then match
+    folders.iter().fold(key.to_string(), |text, folder| text.replace(folder, "<run_folder>"))
+}
+
+// Define a function that lists the spellings of a run folder - Purpose: A framework may store the path as given or with links followed
+fn run_harness_spellings(folder: &Path) -> Vec<String> {
+    // Start with the path as given to the command - Purpose: The environment variable holds this one
+    let mut spellings = vec![folder.to_string_lossy().into_owned()];
+    // Add the path with links followed - Purpose: Some frameworks resolve before storing
+    spellings.extend(std::fs::canonicalize(folder).ok().map(|resolved| resolved.to_string_lossy().into_owned()));
+    // Put the longest first - Purpose: A short spelling must not break a longer one apart
+    spellings.sort_by_key(|spelling| std::cmp::Reverse(spelling.len()));
+    // Return the spellings - Purpose: Ready to replace
+    spellings
+}
+
 // Define a function that compares two checkpoint listings - Purpose: Names and shapes, never values
-fn run_harness_compare_listings(reference: &[ListedFile], resumed: &[ListedFile]) -> Vec<Finding> {
+fn run_harness_compare_listings(reference: &[ListedFile], resumed: &[ListedFile], reference_folder: &Path, resumed_folder: &Path) -> Vec<Finding> {
     // Describe a listing as a set of lines - Purpose: Order independent comparison
-    let describe = |listing: &[ListedFile]| -> std::collections::BTreeSet<String> {
+    let describe = |listing: &[ListedFile], folder: &Path| -> std::collections::BTreeSet<String> {
+        // Find the spellings of this run's folder - Purpose: They are hidden in every key
+        let spellings = run_harness_spellings(folder);
         // Name each file and each key with its shape - Purpose: One line each
-        listing.iter().flat_map(|file| std::iter::once(file.name.clone()).chain(file.keys.iter().map(move |key| format!("{} key {} shape {:?} empty {}", file.name, key.path, key.shape, key.empty)))).collect()
+        listing.iter().flat_map(|file| std::iter::once(file.name.clone()).chain(file.keys.iter().map(|key| format!("{} key {} shape {:?} empty {}", file.name, run_harness_neutral_key(&key.path, &spellings), key.shape, key.empty)))).collect()
     };
     // Describe both - Purpose: Compare the sets
-    let (before, after) = (describe(reference), describe(resumed));
+    let (before, after) = (describe(reference, reference_folder), describe(resumed, resumed_folder));
     // Report entries on one side only - Purpose: The first fifty are enough to act on
     before.symmetric_difference(&after).take(50).map(|entry| report_finding("checkpoint_listing_difference", format!("only in the {} checkpoint: {entry}", if before.contains(entry) { "reference" } else { "resumed" }), None, None)).chain(before.is_empty().then(|| report_finding("checkpoint_listing_difference", "the reference run left no files in checkpoint_folder".to_string(), None, None))).collect()
 }
@@ -159,7 +179,7 @@ pub fn run_harness_run(request: &RunRequest, runner: &dyn ProcessRunner) -> Outc
     // Compare the final checkpoints - Purpose: Same files, keys, and shapes
     if let Some(inner) = inner {
         // List both and compare - Purpose: Values are not read
-        findings.extend(run_harness_compare_listings(&run_harness_listing(&reference_folder.join(inner))?, &run_harness_listing(&interrupted_folder.join(inner))?));
+        findings.extend(run_harness_compare_listings(&run_harness_listing(&reference_folder.join(inner))?, &run_harness_listing(&interrupted_folder.join(inner))?, &reference_folder, &interrupted_folder));
     }
     // Gather the facts - Purpose: The report shows the tolerance and the kill
     let details = serde_json::json!({"kill_at_step": request.kill_at_step, "last_step_before_kill": last_before_kill, "compared_steps": comparison_count_shared(&expected, &combined), "difference_count": differences.len(), "first_differing_step": first_differing, "tolerance": tolerance.absolute, "relative_tolerance": tolerance.relative, "work_folder": request.work_folder.to_string_lossy()});
