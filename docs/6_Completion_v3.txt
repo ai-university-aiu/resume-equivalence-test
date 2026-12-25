@@ -1,0 +1,45 @@
+Repository: resume-equivalence-test - Version 3 - 2026-12-24
+
+COMPLETION
+
+Version 0.1.0 is built.
+
+MEASURED ON ONE LINUX COMPUTER
+
+• cargo test: 28 tests, all passed.
+
+• cargo test --all-features: 29 tests, all passed, run with EMULATOR_TESTS=1.
+
+• cargo clippy --all-targets, default and all features: no warnings.
+
+PLATFORMS
+
+• Local files: tested.
+
+• Amazon: reading and writing tested against moto only.
+
+• Azure: reading and writing tested against Azurite only.
+
+• Google: reading tested against fake-gcs-server only, and writing is untested.
+
+• No real cloud was contacted. macOS and Windows are untested, and run needs a Unix-like system.
+
+TRIAL WITH REAL FILES
+
+• A trial on one Linux computer used PyTorch 2.15 on the processor: the key reader read three files written by PyTorch without loading them, and a small transformer training job resumed correctly was reported equivalent while the same job made to forget its optimizer memory or its random generator state was reported different.
+
+• The job had no resume code of its own, so it was written for the trial.
+
+NOT DONE
+
+• No checkpoint written by PyTorch Lightning or Hugging Face was tested, so those rule sets are unverified.
+
+• Logs that count epochs and not steps need a line_pattern written by the user.
+
+• Version 0.1.0 has no release; these changes are on the main branch.
+
+• The reference run is not repeated to detect nondeterminism.
+
+• Thin libraries for other languages, performance measurements, and continuous integration.
+
+• The paper is not submitted anywhere.

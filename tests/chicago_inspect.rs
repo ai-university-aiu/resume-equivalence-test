@@ -136,3 +136,42 @@ fn chicago_inspect_reads_streams_written_by_the_python_saver() {
         assert!(!find("optimizer.state.0.exp_avg").empty && !find("optimizer.param_groups.0.lr").empty && find("scheduler").empty && !find("step").empty);
     }
 }
+
+// Define a test - Purpose: Common key names used by real training scripts count
+#[test]
+fn chicago_inspect_common_key_names_are_accepted() {
+    // List two ordinary layouts - Purpose: Both were reported as missing parts that were saved
+    let layouts: [&[&str]; 2] = [&["weights", "optimizer_state", "scheduler_state", "rng", "step", "epoch"], &["model_state", "optimizer_state", "lr_scheduler_state_dict", "rng", "step", "epoch"]];
+    // Check each layout - Purpose: Every saved part must be found
+    for (number, names) in layouts.iter().enumerate() {
+        // Make the folder - Purpose: Hold the checkpoint
+        let folder = scratch_folder(&format!("common_names_{number}"));
+        // Fill every key - Purpose: Nothing is empty
+        let keys: Vec<(&str, bool)> = names.iter().map(|name| (*name, true)).collect();
+        // Write the checkpoint - Purpose: A single archive file
+        std::fs::write(folder.join("last.pt"), pickle_archive(&dictionary_pickle(&keys))).unwrap();
+        // Print the default rules - Purpose: Use the shipped rule set
+        run_program(&folder, &["default_rules", "--framework", "pytorch_dictionary", "--output", "rules.json"]);
+        // Inspect the file - Purpose: Run the real command
+        let (code, report, _) = run_program(&folder, &["inspect", "--checkpoint", "last.pt", "--rules", "rules.json"]);
+        // Check the outcome - Purpose: Nothing is missing
+        assert_eq!((code, report["verdict"].as_str()), (0, Some("complete")), "{report}");
+    }
+}
+
+// Define a test - Purpose: A file that is only the weights has its weights
+#[test]
+fn chicago_inspect_bare_weights_are_weights() {
+    // Make the folder - Purpose: Hold the file
+    let folder = scratch_folder("bare_weights");
+    // Write layer names at the top level - Purpose: The layout of a saved state dictionary
+    std::fs::write(folder.join("last.pt"), pickle_archive(&dictionary_pickle(&[("layer.weight", true), ("layer.bias", true)]))).unwrap();
+    // Print the default rules - Purpose: Use the shipped rule set
+    run_program(&folder, &["default_rules", "--framework", "pytorch_dictionary", "--output", "rules.json"]);
+    // Inspect the file - Purpose: Run the real command
+    let (_, report, _) = run_program(&folder, &["inspect", "--checkpoint", "last.pt", "--rules", "rules.json"]);
+    // Collect the missing parts - Purpose: Weights must not be among them
+    let missing: Vec<&str> = report["findings"].as_array().unwrap().iter().map(|finding| finding["part"].as_str().unwrap()).collect();
+    // Check the rest is still reported - Purpose: Only the weights are present
+    assert_eq!(missing, ["optimizer_state", "learning_rate_schedule", "random_generator_state", "step_counter", "data_position"]);
+}
