@@ -175,3 +175,87 @@ fn chicago_inspect_bare_weights_are_weights() {
     // Check the rest is still reported - Purpose: Only the weights are present
     assert_eq!(missing, ["optimizer_state", "learning_rate_schedule", "random_generator_state", "step_counter", "data_position"]);
 }
+
+// Define a function that writes a short text item - Purpose: Match the key-writing convention common::pickle_text uses, kept private to this file
+fn text_item(stream: &mut Vec<u8>, text: &str) {
+    // Write the short unicode instruction - Purpose: This is how protocol two names a key
+    stream.push(b'X');
+    // Write the length - Purpose: The reader needs to know where the text ends
+    stream.extend((text.len() as u32).to_le_bytes());
+    // Write the text - Purpose: The key itself
+    stream.extend(text.as_bytes());
+}
+// Define a function that writes a named global with no arguments and reduces it - Purpose: A custom object pickled with __reduce__ returning (Class, ())
+fn reduced_with_no_arguments(stream: &mut Vec<u8>, name: &str) {
+    // Note the class by name only - Purpose: Nothing is ever imported or called
+    stream.push(b'c');
+    // Write the module line - Purpose: GLOBAL takes two newline-terminated lines
+    stream.extend(b"__main__\n");
+    // Write the class name line - Purpose: The second line
+    stream.extend(format!("{name}\n").as_bytes());
+    // Push an empty tuple as the constructor arguments - Purpose: Zero captured state
+    stream.push(b')');
+    // Stand in for the call - Purpose: Becomes an opaque object with no shape and no pairs
+    stream.push(b'R');
+}
+// Define a function that writes a named global with one argument and reduces it - Purpose: A custom object whose __reduce__ carries real, unmodeled state
+fn reduced_with_one_argument(stream: &mut Vec<u8>, name: &str) {
+    // Note the class by name only - Purpose: Nothing is ever imported or called
+    stream.push(b'c');
+    // Write the module line - Purpose: GLOBAL takes two newline-terminated lines
+    stream.extend(b"__main__\n");
+    // Write the class name line - Purpose: The second line
+    stream.extend(format!("{name}\n").as_bytes());
+    // Push a one byte number - Purpose: The one constructor argument
+    stream.extend([b'K', 7]);
+    // Build a one item tuple from it - Purpose: REDUCE takes exactly one tuple of arguments
+    stream.push(0x85);
+    // Stand in for the call - Purpose: Becomes an opaque object that carries real, unmodeled state
+    stream.push(b'R');
+}
+
+// Define a test - Purpose: A custom object pickled with zero captured state counts as missing
+#[test]
+fn chicago_inspect_reduced_object_with_no_state_counts_as_missing() {
+    // Make the folder - Purpose: Hold the checkpoint
+    let folder = scratch_folder("reduced_empty");
+    // Build the stream by hand - Purpose: No torch or Python needed
+    let mut stream = vec![0x80, 2, b'}', b'('];
+    // Write the sampler key - Purpose: The part under test
+    text_item(&mut stream, "sampler");
+    // Give it a custom object with no captured state at all - Purpose: The silent resume gap this test locks in
+    reduced_with_no_arguments(&mut stream, "EmptySampler");
+    // Set the pair and stop - Purpose: Close the single-entry dictionary
+    stream.extend([b'u', b'.']);
+    // Write the checkpoint file - Purpose: A single archive file
+    std::fs::write(folder.join("last.pt"), pickle_archive(&stream)).unwrap();
+    // Write a rule that only the sampler key can satisfy - Purpose: Isolate the one key under test
+    std::fs::write(folder.join("rules.json"), r#"{"schema_version":1,"name":"reduced","required_parts":[{"part":"data_position","any_of":[{"file":"*","key":"sampler"}]}]}"#).unwrap();
+    // Inspect the file - Purpose: Run the real command
+    let (code, report, _) = run_program(&folder, &["inspect", "--checkpoint", "last.pt", "--rules", "rules.json"]);
+    // Check the outcome - Purpose: A sampler with no state must count as missing, not present
+    assert_eq!((code, report["findings"][0]["part"].as_str()), (1, Some("data_position")), "{report}");
+}
+
+// Define a test - Purpose: A custom object whose constructor carries real state the tool does not model is still present
+#[test]
+fn chicago_inspect_reduced_object_with_unmodeled_state_is_present() {
+    // Make the folder - Purpose: Hold the checkpoint
+    let folder = scratch_folder("reduced_argument");
+    // Build the stream by hand - Purpose: No torch or Python needed
+    let mut stream = vec![0x80, 2, b'}', b'('];
+    // Write the sampler key - Purpose: The part under test
+    text_item(&mut stream, "sampler");
+    // Give it a custom object whose constructor received a real argument - Purpose: This tool never reads what it means, but it is not nothing
+    reduced_with_one_argument(&mut stream, "PositionedSampler");
+    // Set the pair and stop - Purpose: Close the single-entry dictionary
+    stream.extend([b'u', b'.']);
+    // Write the checkpoint file - Purpose: A single archive file
+    std::fs::write(folder.join("last.pt"), pickle_archive(&stream)).unwrap();
+    // Write the same rule as the companion test - Purpose: Isolate the one key under test
+    std::fs::write(folder.join("rules.json"), r#"{"schema_version":1,"name":"reduced","required_parts":[{"part":"data_position","any_of":[{"file":"*","key":"sampler"}]}]}"#).unwrap();
+    // Inspect the file - Purpose: Run the real command
+    let (code, report, _) = run_program(&folder, &["inspect", "--checkpoint", "last.pt", "--rules", "rules.json"]);
+    // Check the outcome - Purpose: A real, if unmodeled, constructor argument must not be mistaken for emptiness
+    assert_eq!((code, report["verdict"].as_str()), (0, Some("complete")), "{report}");
+}
