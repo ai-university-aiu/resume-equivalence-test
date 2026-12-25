@@ -30,8 +30,8 @@ enum Node {
     List(Vec<usize>),
     // Hold a dictionary - Purpose: Pairs of key and value
     Dictionary(Vec<(usize, usize)>),
-    // Hold an opaque object - Purpose: Keep only its shape and any keys given to it
-    Opaque(Option<Vec<u64>>, Vec<(usize, usize)>),
+    // Hold an opaque object - Purpose: Keep its shape, whether its real content is left unread, and any keys given to it
+    Opaque(Option<Vec<u64>>, bool, Vec<(usize, usize)>),
 }
 
 // Define the reading machine - Purpose: Follow the instructions on inert items only
@@ -133,7 +133,7 @@ impl<'a> Machine<'a> {
         // Add to a dictionary or object - Purpose: Anything else is damaged
         match &mut self.nodes[target] {
             // Extend the pairs - Purpose: Key then value
-            Node::Dictionary(pairs) | Node::Opaque(_, pairs) => pairs.extend(items.chunks_exact(2).map(|pair| (pair[0], pair[1]))),
+            Node::Dictionary(pairs) | Node::Opaque(_, _, pairs) => pairs.extend(items.chunks_exact(2).map(|pair| (pair[0], pair[1]))),
             // Refuse other targets - Purpose: The stream is wrong
             _ => return Err(pickle_listing_broken()),
         }
@@ -161,7 +161,7 @@ impl<'a> Machine<'a> {
         // Unwrap a parameter - Purpose: Its first argument already has the shape
         if name.ends_with("_rebuild_parameter") {
             // Copy the shape - Purpose: From the inner tensor
-            return match &self.nodes[*items.first()?] { Node::Opaque(shape, _) => shape.clone(), _ => None };
+            return match &self.nodes[*items.first()?] { Node::Opaque(shape, _, _) => shape.clone(), _ => None };
         }
         // Require a tensor builder - Purpose: Other calls have no shape
         if !name.ends_with("_rebuild_tensor_v2") {
@@ -178,8 +178,10 @@ impl<'a> Machine<'a> {
     fn pickle_listing_call(&mut self, function: usize, arguments: usize) {
         // Recognise dictionary makers - Purpose: Their pairs are keys
         let dictionary = matches!(&self.nodes[function], Node::Global(name) if name == "collections.OrderedDict" || name == "collections.defaultdict");
+        // Decide whether the call argument carries real state this tool does not read - Purpose: Only a call with no arguments can later be found truly empty
+        let untracked = !matches!(&self.nodes[arguments], Node::Tuple(items) if items.is_empty());
         // Push the picture - Purpose: A dictionary or an opaque object
-        let node = if dictionary { Node::Dictionary(Vec::new()) } else { Node::Opaque(self.pickle_listing_shape(function, arguments), Vec::new()) };
+        let node = if dictionary { Node::Dictionary(Vec::new()) } else { Node::Opaque(self.pickle_listing_shape(function, arguments), untracked, Vec::new()) };
         // Store it - Purpose: On the stack
         self.pickle_listing_push(node);
     }
@@ -229,11 +231,11 @@ impl<'a> Machine<'a> {
                 // Push a very long text - Purpose: Eight byte length
                 0x8d => { let text = self.pickle_listing_text(8)?; self.pickle_listing_push(Node::Text(text)); }
                 // Skip short raw bytes - Purpose: Content is not needed
-                b'C' => { self.pickle_listing_text(1)?; self.pickle_listing_push(Node::Opaque(None, Vec::new())); }
+                b'C' => { self.pickle_listing_text(1)?; self.pickle_listing_push(Node::Opaque(None, true, Vec::new())); }
                 // Skip raw bytes - Purpose: Content is not needed
-                b'B' => { self.pickle_listing_text(4)?; self.pickle_listing_push(Node::Opaque(None, Vec::new())); }
+                b'B' => { self.pickle_listing_text(4)?; self.pickle_listing_push(Node::Opaque(None, true, Vec::new())); }
                 // Skip long raw bytes - Purpose: Content is not needed
-                0x8e | 0x96 => { self.pickle_listing_text(8)?; self.pickle_listing_push(Node::Opaque(None, Vec::new())); }
+                0x8e | 0x96 => { self.pickle_listing_text(8)?; self.pickle_listing_push(Node::Opaque(None, true, Vec::new())); }
                 // Push an empty dictionary - Purpose: Filled later
                 b'}' => self.pickle_listing_push(Node::Dictionary(Vec::new())),
                 // Push an empty list or set - Purpose: Filled later
@@ -265,15 +267,15 @@ impl<'a> Machine<'a> {
                 // Stand in for a call with named arguments - Purpose: Nothing is called
                 0x92 => { self.pickle_listing_pop()?; let arguments = self.pickle_listing_pop()?; let function = self.pickle_listing_pop()?; self.pickle_listing_call(function, arguments); }
                 // Stand in for an old style construction - Purpose: Nothing is constructed
-                b'i' => { self.pickle_listing_line()?; self.pickle_listing_line()?; self.pickle_listing_group()?; self.pickle_listing_push(Node::Opaque(None, Vec::new())); }
+                b'i' => { self.pickle_listing_line()?; self.pickle_listing_line()?; self.pickle_listing_group()?; self.pickle_listing_push(Node::Opaque(None, true, Vec::new())); }
                 // Stand in for an old style object - Purpose: Nothing is constructed
-                b'o' => { self.pickle_listing_group()?; self.pickle_listing_push(Node::Opaque(None, Vec::new())); }
+                b'o' => { self.pickle_listing_group()?; self.pickle_listing_push(Node::Opaque(None, true, Vec::new())); }
                 // Ignore the state given to an object except its keys - Purpose: Custom state is never run
-                b'b' => { let state = self.pickle_listing_pop()?; let pairs = match &self.nodes[state] { Node::Dictionary(pairs) => pairs.clone(), _ => Vec::new() }; let target = self.pickle_listing_top()?; if let Node::Opaque(_, known) = &mut self.nodes[target] { known.extend(pairs); } }
+                b'b' => { let state = self.pickle_listing_pop()?; let pairs = match &self.nodes[state] { Node::Dictionary(pairs) => pairs.clone(), _ => Vec::new() }; let target = self.pickle_listing_top()?; if let Node::Opaque(_, _, known) = &mut self.nodes[target] { known.extend(pairs); } }
                 // Stand in for a stored tensor block - Purpose: The block is never read
-                b'Q' => { self.pickle_listing_pop()?; self.pickle_listing_push(Node::Opaque(None, Vec::new())); }
+                b'Q' => { self.pickle_listing_pop()?; self.pickle_listing_push(Node::Opaque(None, true, Vec::new())); }
                 // Stand in for a stored block named by a line - Purpose: Old text form
-                b'P' => { self.pickle_listing_line()?; self.pickle_listing_push(Node::Opaque(None, Vec::new())); }
+                b'P' => { self.pickle_listing_line()?; self.pickle_listing_push(Node::Opaque(None, true, Vec::new())); }
                 // Fetch a remembered item - Purpose: One or four byte index
                 b'h' | b'j' => { let index = self.pickle_listing_number(if code == b'h' { 1 } else { 4 })?; let item = *self.memo.get(&index).ok_or_else(pickle_listing_broken)?; self.stack.push(item); }
                 // Remember the top item - Purpose: One or four byte index
@@ -296,7 +298,7 @@ impl<'a> Machine<'a> {
         // Find the children - Purpose: Only containers have names
         let children: Vec<(String, usize)> = match &self.nodes[item] {
             // Name pairs by their keys - Purpose: Text and number keys only
-            Node::Dictionary(pairs) | Node::Opaque(_, pairs) => pairs.iter().filter_map(|(key, value)| match &self.nodes[*key] { Node::Text(text) => Some((text.clone(), *value)), Node::Number(number) => Some((number.to_string(), *value)), _ => None }).collect(),
+            Node::Dictionary(pairs) | Node::Opaque(_, _, pairs) => pairs.iter().filter_map(|(key, value)| match &self.nodes[*key] { Node::Text(text) => Some((text.clone(), *value)), Node::Number(number) => Some((number.to_string(), *value)), _ => None }).collect(),
             // Name list items by position - Purpose: Optimizer state lists
             Node::List(items) => items.iter().enumerate().map(|(index, value)| (index.to_string(), *value)).collect(),
             // Name nothing else - Purpose: Leaves
@@ -312,9 +314,9 @@ impl<'a> Machine<'a> {
             // Join the path - Purpose: Names separated by dots
             let path = if prefix.is_empty() { name } else { format!("{prefix}.{name}") };
             // Decide whether it holds nothing - Purpose: Empty parts count as missing
-            let empty = match &self.nodes[child] { Node::Nothing => true, Node::Dictionary(pairs) => pairs.is_empty(), Node::List(items) | Node::Tuple(items) => items.is_empty(), _ => false };
+            let empty = match &self.nodes[child] { Node::Nothing => true, Node::Dictionary(pairs) => pairs.is_empty(), Node::List(items) | Node::Tuple(items) => items.is_empty(), Node::Opaque(shape, untracked, pairs) => !untracked && shape.is_none() && pairs.is_empty(), _ => false };
             // Take the shape of a tensor - Purpose: Used when comparing checkpoints
-            let shape = match &self.nodes[child] { Node::Opaque(shape, _) => shape.clone(), _ => None };
+            let shape = match &self.nodes[child] { Node::Opaque(shape, _, _) => shape.clone(), _ => None };
             // Store the record - Purpose: Part of the listing
             keys.push(ListedKey { path: path.clone(), empty, shape });
             // Go deeper - Purpose: Nested names
